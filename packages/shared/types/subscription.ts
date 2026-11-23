@@ -8,7 +8,9 @@ export type SubscriptionStatus =
   | "past_due"
   | "canceled"
   | "incomplete"
-  | "unpaid";
+  | "incomplete_expired"
+  | "unpaid"
+  | "paused";
 
 export interface Subscription {
   id: string;

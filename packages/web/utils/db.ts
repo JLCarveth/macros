@@ -1727,6 +1727,31 @@ export async function upsertSubscription(
 
 // Idempotency: returns true if this event was newly recorded (should be
 // processed), false if it was already seen (replay -> skip).
+export async function hasStripeEvent(eventId: string): Promise<boolean> {
+  const [row] = await sql`SELECT 1 FROM stripe_events WHERE id = ${eventId}`;
+  return Boolean(row);
+}
+
+/**
+ * Recompute users.plan from ALL of the user's subscription rows, so an event
+ * for one (e.g. an old subscription being deleted) can't downgrade a user who
+ * holds another subscription that still grants Pro.
+ */
+export async function syncUserPlanFromSubscriptions(
+  userId: string,
+  proStatuses: readonly string[],
+): Promise<UserPlan> {
+  const [row] = await sql`
+    SELECT EXISTS (
+      SELECT 1 FROM subscriptions
+      WHERE user_id = ${userId} AND status IN ${sql(proStatuses)}
+    ) AS pro
+  `;
+  const plan: UserPlan = row?.pro ? "pro" : "free";
+  await setUserPlan(userId, plan);
+  return plan;
+}
+
 export async function recordStripeEvent(
   eventId: string,
   type: string

@@ -1,24 +1,26 @@
 import { Handlers } from "$fresh/server.ts";
 import {
   constructWebhookEvent,
+  retrieveSubscription,
   type StripeEvent,
+  subscriptionPeriodEnd,
 } from "../../../utils/stripe.ts";
 import {
   getUserIdByStripeCustomerId,
+  hasStripeEvent,
   recordStripeEvent,
-  setUserPlan,
   setUserStripeCustomerId,
+  syncUserPlanFromSubscriptions,
   upsertSubscription,
 } from "../../../utils/db.ts";
-import type { SubscriptionStatus, UserPlan } from "@nutrition-llama/shared";
+import type { SubscriptionStatus } from "@nutrition-llama/shared";
 
-// Statuses that grant Pro access. The webhook is the source of truth for
-// users.plan, which every gate reads.
-const PRO_STATUSES = new Set(["active", "trialing"]);
-
-function planForStatus(status: string): UserPlan {
-  return PRO_STATUSES.has(status) ? "pro" : "free";
-}
+// Statuses that grant Pro access. past_due is included as a grace period:
+// Stripe's Smart Retries often recover the payment within days, and a paying
+// customer shouldn't lose access on the first declined renewal. If retries are
+// exhausted Stripe moves the subscription to unpaid/canceled (per the
+// dashboard's dunning settings) and the user drops to free.
+const PRO_STATUSES = ["active", "trialing", "past_due"] as const;
 
 // deno-lint-ignore no-explicit-any
 async function resolveUserId(sub: any): Promise<string | null> {
@@ -30,71 +32,85 @@ async function resolveUserId(sub: any): Promise<string | null> {
   return null;
 }
 
-// deno-lint-ignore no-explicit-any
-async function syncSubscription(sub: any): Promise<void> {
+/**
+ * Sync one subscription from Stripe into our DB and recompute the user's plan.
+ *
+ * Stripe does not guarantee event ordering, so the event payload may be stale
+ * (e.g. a late `created` with status=incomplete arriving after `updated`
+ * active). We always re-fetch the subscription and store its current state,
+ * which also makes this handler safe to run any number of times.
+ */
+async function syncSubscription(subscriptionId: string): Promise<void> {
+  const sub = await retrieveSubscription(subscriptionId);
+
   const userId = await resolveUserId(sub);
   if (!userId) {
+    // e.g. the account was deleted; nothing to sync.
     console.error("Webhook: could not resolve user for subscription", sub?.id);
     return;
   }
 
   const customerId = String(sub.customer);
   // Backfill the customer id in case checkout created it out of band.
-  await setUserStripeCustomerId(userId, customerId).catch(() => {});
-
-  const status = sub.status as SubscriptionStatus;
-  const priceId = sub?.items?.data?.[0]?.price?.id ?? null;
-  const periodEnd = sub?.current_period_end
-    ? new Date(sub.current_period_end * 1000)
-    : null;
+  await setUserStripeCustomerId(userId, customerId);
 
   await upsertSubscription({
     userId,
     stripeCustomerId: customerId,
     stripeSubscriptionId: String(sub.id),
-    status,
-    priceId,
-    currentPeriodEnd: periodEnd,
+    status: sub.status as SubscriptionStatus,
+    priceId: sub?.items?.data?.[0]?.price?.id ?? null,
+    currentPeriodEnd: subscriptionPeriodEnd(sub),
     cancelAtPeriodEnd: Boolean(sub.cancel_at_period_end),
   });
 
-  await setUserPlan(userId, planForStatus(status));
+  await syncUserPlanFromSubscriptions(userId, PRO_STATUSES);
 }
 
 async function handleEvent(event: StripeEvent): Promise<void> {
   switch (event.type) {
     case "checkout.session.completed": {
-      // Link the customer to the user immediately; the subscription.* events
-      // that follow carry the full subscription state.
       const session = event.data.object;
       const userId = session.client_reference_id;
       if (userId && session.customer) {
-        await setUserStripeCustomerId(userId, String(session.customer)).catch(
-          () => {},
-        );
+        await setUserStripeCustomerId(userId, String(session.customer));
+      }
+      // Sync now rather than waiting for subscription.* events, so the user
+      // lands back on /account already showing Pro.
+      if (session.subscription) {
+        await syncSubscription(String(session.subscription));
       }
       break;
     }
     case "customer.subscription.created":
     case "customer.subscription.updated":
-    case "customer.subscription.deleted": {
-      await syncSubscription(event.data.object);
+    case "customer.subscription.deleted":
+    case "customer.subscription.paused":
+    case "customer.subscription.resumed": {
+      await syncSubscription(String(event.data.object.id));
       break;
     }
+    case "invoice.paid":
     case "invoice.payment_failed": {
-      // Downgrade access on failed payment. The subsequent subscription.updated
-      // (past_due/unpaid) also covers this; handle here for immediacy.
+      // Payment outcome changes the subscription status (active / past_due);
+      // re-sync it rather than flipping the plan directly.
       const invoice = event.data.object;
-      const userId = await getUserIdByStripeCustomerId(
-        String(invoice.customer),
-      );
-      if (userId) await setUserPlan(userId, "free");
+      const subscriptionId = invoice.subscription ??
+        invoice.parent?.subscription_details?.subscription;
+      if (subscriptionId) await syncSubscription(String(subscriptionId));
       break;
     }
     default:
       // Unhandled event types are acknowledged (200) and ignored.
       break;
   }
+}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
 }
 
 export const handler: Handlers = {
@@ -108,38 +124,28 @@ export const handler: Handlers = {
       event = await constructWebhookEvent(rawBody, signature);
     } catch (error) {
       console.error("Webhook signature verification failed:", error);
-      return new Response(
-        JSON.stringify({ error: "Invalid signature" }),
-        { status: 400, headers: { "Content-Type": "application/json" } },
-      );
+      return json({ error: "Invalid signature" }, 400);
     }
 
     try {
       // Idempotency: skip events we've already processed (Stripe retries).
-      const isNew = await recordStripeEvent(event.id, event.type);
-      if (!isNew) {
-        return new Response(
-          JSON.stringify({ received: true, duplicate: true }),
-          {
-            status: 200,
-            headers: { "Content-Type": "application/json" },
-          },
-        );
+      if (await hasStripeEvent(event.id)) {
+        return json({ received: true, duplicate: true });
       }
 
       await handleEvent(event);
 
-      return new Response(JSON.stringify({ received: true }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
+      // Record only after successful processing — if handling throws, the
+      // event stays unrecorded so Stripe's retry gets processed. Handlers are
+      // idempotent (they re-fetch from Stripe), so a concurrent double
+      // delivery is harmless.
+      await recordStripeEvent(event.id, event.type);
+
+      return json({ received: true });
     } catch (error) {
       console.error("Webhook processing error:", error);
       // 500 tells Stripe to retry.
-      return new Response(JSON.stringify({ error: "Processing failed" }), {
-        status: 500,
-        headers: { "Content-Type": "application/json" },
-      });
+      return json({ error: "Processing failed" }, 500);
     }
   },
 };

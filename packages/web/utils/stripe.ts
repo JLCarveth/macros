@@ -72,15 +72,23 @@ function toFormBody(obj: Record<string, StripeAny>, prefix = ""): string {
 
 async function stripeRequest(
   path: string,
-  body: Record<string, StripeAny>,
+  body: Record<string, StripeAny> = {},
+  method: "GET" | "POST" | "DELETE" = "POST",
 ): Promise<StripeAny> {
-  const response = await fetch(`${STRIPE_API}${path}`, {
-    method: "POST",
+  const params = toFormBody(body);
+  // GET/DELETE carry their params in the query string.
+  const url = method === "POST" || !params
+    ? `${STRIPE_API}${path}`
+    : `${STRIPE_API}${path}?${params}`;
+  const response = await fetch(url, {
+    method,
     headers: {
       Authorization: `Bearer ${secretKey()}`,
-      "Content-Type": "application/x-www-form-urlencoded",
+      ...(method === "POST"
+        ? { "Content-Type": "application/x-www-form-urlencoded" }
+        : {}),
     },
-    body: toFormBody(body),
+    body: method === "POST" ? params : undefined,
   });
 
   const data = await response.json();
@@ -130,6 +138,66 @@ export async function createCheckoutSession(params: {
     cancel_url: `${appUrl}/account?checkout=cancelled`,
     subscription_data: { metadata: { user_id: params.userId } },
   });
+}
+
+/** Fetch the current state of a subscription (authoritative over event payloads). */
+export async function retrieveSubscription(
+  subscriptionId: string,
+): Promise<StripeAny> {
+  return await stripeRequest(
+    `/subscriptions/${encodeURIComponent(subscriptionId)}`,
+    {},
+    "GET",
+  );
+}
+
+/** All subscriptions for a customer, in every status. */
+export async function listCustomerSubscriptions(
+  customerId: string,
+): Promise<StripeAny[]> {
+  const result = await stripeRequest(
+    "/subscriptions",
+    { customer: customerId, status: "all", limit: 100 },
+    "GET",
+  );
+  return result?.data ?? [];
+}
+
+/** Cancel a subscription immediately (no further invoices). */
+export async function cancelSubscription(subscriptionId: string): Promise<void> {
+  await stripeRequest(
+    `/subscriptions/${encodeURIComponent(subscriptionId)}`,
+    {},
+    "DELETE",
+  );
+}
+
+/**
+ * Statuses where the subscription is still "live" in Stripe: it can still
+ * bill, or the customer can still fix it via the portal. A user with one of
+ * these must not be sent through Checkout again (that creates a duplicate).
+ */
+const LIVE_STATUSES = new Set([
+  "active",
+  "trialing",
+  "past_due",
+  "unpaid",
+  "incomplete",
+  "paused",
+]);
+
+export function isLiveSubscriptionStatus(status: string): boolean {
+  return LIVE_STATUSES.has(status);
+}
+
+/**
+ * Current period end as a Date. Newer Stripe API versions moved
+ * current_period_end from the subscription onto its items, so check both.
+ */
+export function subscriptionPeriodEnd(sub: StripeAny): Date | null {
+  const seconds = sub?.current_period_end ??
+    sub?.items?.data?.[0]?.current_period_end;
+  return typeof seconds === "number" ? new Date(seconds * 1000) : null;
 }
 
 export async function createPortalSession(

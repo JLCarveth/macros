@@ -8,7 +8,13 @@
 import { assert, assertEquals, assertRejects } from "$std/assert/mod.ts";
 import { encodeHex } from "$std/encoding/hex.ts";
 import { isPro } from "../utils/plan.ts";
-import { constructWebhookEvent } from "../utils/stripe.ts";
+import {
+  cancelSubscription,
+  constructWebhookEvent,
+  isLiveSubscriptionStatus,
+  listCustomerSubscriptions,
+  subscriptionPeriodEnd,
+} from "../utils/stripe.ts";
 
 // deno-lint-ignore no-explicit-any
 const user = (plan: string): any => ({ id: "u1", plan });
@@ -99,4 +105,79 @@ Deno.test("constructWebhookEvent: rejects a missing signature header", async () 
     Error,
     "Missing",
   );
+});
+
+// ---- Stripe client helpers (fetch stubbed; no network) ----------------------
+
+interface CapturedRequest {
+  url: string;
+  method: string;
+  body: string | null;
+}
+
+/** Replace fetch for one call, returning what was requested. */
+async function captureStripeCall(
+  run: () => Promise<unknown>,
+  responseBody: unknown = {},
+): Promise<CapturedRequest> {
+  Deno.env.set("STRIPE_SECRET_KEY", "sk_test_dummy");
+  const original = globalThis.fetch;
+  let captured: CapturedRequest | null = null;
+  globalThis.fetch = (input: string | URL | Request, init?: RequestInit) => {
+    captured = {
+      url: String(input),
+      method: init?.method ?? "GET",
+      body: (init?.body as string | undefined) ?? null,
+    };
+    return Promise.resolve(
+      new Response(JSON.stringify(responseBody), { status: 200 }),
+    );
+  };
+  try {
+    await run();
+  } finally {
+    globalThis.fetch = original;
+  }
+  return captured!;
+}
+
+Deno.test("subscriptionPeriodEnd: reads legacy top-level field", () => {
+  assertEquals(
+    subscriptionPeriodEnd({ current_period_end: 1700000000 })?.getTime(),
+    1700000000 * 1000,
+  );
+});
+
+Deno.test("subscriptionPeriodEnd: falls back to the item field (newer API)", () => {
+  const sub = { items: { data: [{ current_period_end: 1800000000 }] } };
+  assertEquals(subscriptionPeriodEnd(sub)?.getTime(), 1800000000 * 1000);
+  assertEquals(subscriptionPeriodEnd({}), null);
+});
+
+Deno.test("isLiveSubscriptionStatus: blocks re-checkout for unpaid subs", () => {
+  for (const s of ["active", "trialing", "past_due", "unpaid", "incomplete"]) {
+    assert(isLiveSubscriptionStatus(s), s);
+  }
+  for (const s of ["canceled", "incomplete_expired"]) {
+    assertEquals(isLiveSubscriptionStatus(s), false, s);
+  }
+});
+
+Deno.test("listCustomerSubscriptions: GET with params in the query string", async () => {
+  const req = await captureStripeCall(
+    () => listCustomerSubscriptions("cus_123"),
+    { data: [] },
+  );
+  assertEquals(req.method, "GET");
+  assertEquals(req.body, null);
+  const url = new URL(req.url);
+  assertEquals(url.pathname, "/v1/subscriptions");
+  assertEquals(url.searchParams.get("customer"), "cus_123");
+  assertEquals(url.searchParams.get("status"), "all");
+});
+
+Deno.test("cancelSubscription: sends DELETE to the subscription", async () => {
+  const req = await captureStripeCall(() => cancelSubscription("sub_abc"));
+  assertEquals(req.method, "DELETE");
+  assertEquals(new URL(req.url).pathname, "/v1/subscriptions/sub_abc");
 });
