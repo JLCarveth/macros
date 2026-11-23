@@ -5,9 +5,13 @@ import { trackEvent } from "../utils/analytics.ts";
 
 interface BillingActionsProps {
   isPro: boolean;
+  /** A live Stripe subscription exists (possibly unpaid) — manage, don't re-buy. */
+  hasSubscription?: boolean;
 }
 
-export default function BillingActions({ isPro }: BillingActionsProps) {
+export default function BillingActions(
+  { isPro, hasSubscription = false }: BillingActionsProps,
+) {
   const [loading, setLoading] = useState<
     "monthly" | "annual" | "portal" | null
   >(null);
@@ -52,7 +56,7 @@ export default function BillingActions({ isPro }: BillingActionsProps) {
     }
   };
 
-  if (isPro) {
+  if (isPro || hasSubscription) {
     return (
       <div class="space-y-4">
         <ErrorAlert error={error} />

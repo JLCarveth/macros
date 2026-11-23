@@ -8,7 +8,10 @@ import {
 import {
   createCheckoutSession,
   createCustomer,
+  createPortalSession,
   getPriceId,
+  isLiveSubscriptionStatus,
+  listCustomerSubscriptions,
 } from "../../../utils/stripe.ts";
 
 function json(body: unknown, status = 200): Response {
@@ -37,6 +40,16 @@ export const handler: Handlers = {
         const customer = await createCustomer(user.email, user.id);
         customerId = customer.id;
         await setUserStripeCustomerId(user.id, customerId);
+      } else {
+        // Never open a second Checkout for someone who already has a live
+        // subscription (e.g. returning before the webhook lands, or past_due
+        // and needing to update their card) — that double-bills. Ask Stripe
+        // directly since our DB can lag the webhook; send them to the portal.
+        const subs = await listCustomerSubscriptions(customerId);
+        if (subs.some((s) => isLiveSubscriptionStatus(String(s.status)))) {
+          const portal = await createPortalSession(customerId);
+          return json({ url: portal.url, existingSubscription: true });
+        }
       }
 
       const session = await createCheckoutSession({

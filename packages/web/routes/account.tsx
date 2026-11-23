@@ -4,6 +4,7 @@ import { requireAuth } from "../utils/auth.ts";
 import type { Subscription, User } from "@nutrition-llama/shared";
 import { getSubscription, getUserEmailPref } from "../utils/db.ts";
 import { isPro } from "../utils/plan.ts";
+import { isLiveSubscriptionStatus } from "../utils/stripe.ts";
 import PageShell from "../components/PageShell.tsx";
 import PageHeader from "../components/PageHeader.tsx";
 import { Card } from "../components/ui/index.ts";
@@ -130,7 +131,24 @@ export default function AccountPage({ data }: PageProps<AccountData>) {
               </p>
             )}
 
-            <BillingActions isPro={pro} />
+            {!pro && subscription &&
+              isLiveSubscriptionStatus(subscription.status) && (
+              <div class="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-4">
+                <p class="text-sm text-amber-800 font-medium">
+                  There's a problem with your subscription payment.
+                </p>
+                <p class="text-xs text-amber-700 mt-1">
+                  Update your payment method in the billing portal to restore
+                  Pro. You won't be charged twice.
+                </p>
+              </div>
+            )}
+
+            <BillingActions
+              isPro={pro}
+              hasSubscription={!!subscription &&
+                isLiveSubscriptionStatus(subscription.status)}
+            />
           </Card>
 
           {pro && (
