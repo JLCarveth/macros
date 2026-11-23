@@ -134,6 +134,8 @@ export async function createCheckoutSession(params: {
         customer_update: { address: "auto" },
       }
       : {}),
+    // Lets us hand out founder/launch codes (created in the Stripe dashboard).
+    allow_promotion_codes: true,
     success_url: `${appUrl}/account?checkout=success`,
     cancel_url: `${appUrl}/account?checkout=cancelled`,
     subscription_data: { metadata: { user_id: params.userId } },

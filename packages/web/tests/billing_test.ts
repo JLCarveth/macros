@@ -11,6 +11,7 @@ import { isPro } from "../utils/plan.ts";
 import {
   cancelSubscription,
   constructWebhookEvent,
+  createCheckoutSession,
   isLiveSubscriptionStatus,
   listCustomerSubscriptions,
   subscriptionPeriodEnd,
@@ -180,4 +181,20 @@ Deno.test("cancelSubscription: sends DELETE to the subscription", async () => {
   const req = await captureStripeCall(() => cancelSubscription("sub_abc"));
   assertEquals(req.method, "DELETE");
   assertEquals(new URL(req.url).pathname, "/v1/subscriptions/sub_abc");
+});
+
+Deno.test("createCheckoutSession: allows promotion codes", async () => {
+  const req = await captureStripeCall(
+    () =>
+      createCheckoutSession({
+        customerId: "cus_1",
+        priceId: "price_1",
+        userId: "u1",
+      }),
+    { url: "https://checkout.stripe.com/x" },
+  );
+  assertEquals(req.method, "POST");
+  const form = new URLSearchParams(req.body ?? "");
+  assertEquals(form.get("allow_promotion_codes"), "true");
+  assertEquals(form.get("customer"), "cus_1");
 });
