@@ -108,14 +108,24 @@ export async function createCheckoutSession(params: {
   userId: string;
 }): Promise<{ url: string }> {
   const appUrl = getAppUrl();
+  // Stripe Tax stays off until we're GST/HST-registered (Canada small-supplier
+  // threshold is $30k CAD over four quarters). Flip STRIPE_TAX_ENABLED=true
+  // once registered — no code change needed.
+  const taxEnabled = Deno.env.get("STRIPE_TAX_ENABLED") === "true";
   return await stripeRequest("/checkout/sessions", {
     mode: "subscription",
     customer: params.customerId,
     client_reference_id: params.userId,
     line_items: [{ price: params.priceId, quantity: 1 }],
-    // Stripe Tax: collect the right sales-tax/VAT automatically.
-    automatic_tax: { enabled: true },
-    customer_update: { address: "auto" },
+    // Collect the right sales-tax/VAT automatically. Requires Stripe Tax to be
+    // configured on the account, so gate both this and the address capture it
+    // depends on behind the same flag.
+    ...(taxEnabled
+      ? {
+        automatic_tax: { enabled: true },
+        customer_update: { address: "auto" },
+      }
+      : {}),
     success_url: `${appUrl}/account?checkout=success`,
     cancel_url: `${appUrl}/account?checkout=cancelled`,
     subscription_data: { metadata: { user_id: params.userId } },
