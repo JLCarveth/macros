@@ -166,7 +166,9 @@ export async function listCustomerSubscriptions(
 }
 
 /** Cancel a subscription immediately (no further invoices). */
-export async function cancelSubscription(subscriptionId: string): Promise<void> {
+export async function cancelSubscription(
+  subscriptionId: string,
+): Promise<void> {
   await stripeRequest(
     `/subscriptions/${encodeURIComponent(subscriptionId)}`,
     {},
@@ -200,6 +202,17 @@ export function subscriptionPeriodEnd(sub: StripeAny): Date | null {
   const seconds = sub?.current_period_end ??
     sub?.items?.data?.[0]?.current_period_end;
   return typeof seconds === "number" ? new Date(seconds * 1000) : null;
+}
+
+/**
+ * True when the subscription is scheduled to end (user cancelled but keeps
+ * access until then). Flexible billing mode, the default on newer accounts,
+ * sets `cancel_at` and leaves `cancel_at_period_end` false when the customer
+ * cancels in the portal, so check both.
+ */
+export function subscriptionWillCancel(sub: StripeAny): boolean {
+  return Boolean(sub?.cancel_at_period_end) ||
+    typeof sub?.cancel_at === "number";
 }
 
 export async function createPortalSession(

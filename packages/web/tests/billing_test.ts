@@ -15,6 +15,7 @@ import {
   isLiveSubscriptionStatus,
   listCustomerSubscriptions,
   subscriptionPeriodEnd,
+  subscriptionWillCancel,
 } from "../utils/stripe.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -153,6 +154,24 @@ Deno.test("subscriptionPeriodEnd: falls back to the item field (newer API)", () 
   const sub = { items: { data: [{ current_period_end: 1800000000 }] } };
   assertEquals(subscriptionPeriodEnd(sub)?.getTime(), 1800000000 * 1000);
   assertEquals(subscriptionPeriodEnd({}), null);
+});
+
+Deno.test("subscriptionWillCancel: legacy cancel_at_period_end", () => {
+  assert(
+    subscriptionWillCancel({ cancel_at_period_end: true, cancel_at: null }),
+  );
+});
+
+Deno.test("subscriptionWillCancel: flexible billing sets cancel_at only", () => {
+  assert(
+    subscriptionWillCancel({
+      cancel_at_period_end: false,
+      cancel_at: 1827069692,
+    }),
+  );
+  assert(
+    !subscriptionWillCancel({ cancel_at_period_end: false, cancel_at: null }),
+  );
 });
 
 Deno.test("isLiveSubscriptionStatus: blocks re-checkout for unpaid subs", () => {

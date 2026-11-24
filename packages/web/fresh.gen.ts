@@ -6,9 +6,12 @@ import * as $_404 from "./routes/_404.tsx";
 import * as $_app from "./routes/_app.tsx";
 import * as $_layout from "./routes/_layout.tsx";
 import * as $_middleware from "./routes/_middleware.ts";
+import * as $account from "./routes/account.tsx";
 import * as $api_account_export from "./routes/api/account/export.ts";
 import * as $api_account_index from "./routes/api/account/index.ts";
 import * as $api_account_password from "./routes/api/account/password.ts";
+import * as $api_account_preferences from "./routes/api/account/preferences.ts";
+import * as $api_analyze_meal from "./routes/api/analyze-meal.ts";
 import * as $api_analyze from "./routes/api/analyze.ts";
 import * as $api_auth_forgot_password from "./routes/api/auth/forgot-password.ts";
 import * as $api_auth_login from "./routes/api/auth/login.ts";
@@ -16,7 +19,12 @@ import * as $api_auth_logout from "./routes/api/auth/logout.ts";
 import * as $api_auth_refresh from "./routes/api/auth/refresh.ts";
 import * as $api_auth_register from "./routes/api/auth/register.ts";
 import * as $api_auth_reset_password from "./routes/api/auth/reset-password.ts";
+import * as $api_billing_checkout from "./routes/api/billing/checkout.ts";
+import * as $api_billing_portal from "./routes/api/billing/portal.ts";
+import * as $api_billing_webhook from "./routes/api/billing/webhook.ts";
+import * as $api_coach from "./routes/api/coach.ts";
 import * as $api_event from "./routes/api/event.ts";
+import * as $api_export from "./routes/api/export.ts";
 import * as $api_foods_id_ from "./routes/api/foods/[id].ts";
 import * as $api_foods_community from "./routes/api/foods/community.ts";
 import * as $api_foods_index from "./routes/api/foods/index.ts";
@@ -52,14 +60,18 @@ import * as $register from "./routes/register.tsx";
 import * as $reset_password from "./routes/reset-password.tsx";
 import * as $scan from "./routes/scan.tsx";
 import * as $settings from "./routes/settings.tsx";
+import * as $terms from "./routes/terms.tsx";
 import * as $trends from "./routes/trends.tsx";
 import * as $upc from "./routes/upc.tsx";
 import * as $BarcodeScanner from "./islands/BarcodeScanner.tsx";
+import * as $BillingActions from "./islands/BillingActions.tsx";
 import * as $CameraCapture from "./islands/CameraCapture.tsx";
 import * as $ChangePasswordForm from "./islands/ChangePasswordForm.tsx";
+import * as $CoachCard from "./islands/CoachCard.tsx";
 import * as $DailyLogManager from "./islands/DailyLogManager.tsx";
 import * as $DeleteAccountForm from "./islands/DeleteAccountForm.tsx";
 import * as $DeleteButton from "./islands/DeleteButton.tsx";
+import * as $EmailPrefToggle from "./islands/EmailPrefToggle.tsx";
 import * as $FoodBrowser from "./islands/FoodBrowser.tsx";
 import * as $FoodLogForm from "./islands/FoodLogForm.tsx";
 import * as $FoodSearch from "./islands/FoodSearch.tsx";
@@ -68,10 +80,12 @@ import * as $GoalSetup from "./islands/GoalSetup.tsx";
 import * as $ImageCropper from "./islands/ImageCropper.tsx";
 import * as $LoginForm from "./islands/LoginForm.tsx";
 import * as $MacroProgressBar from "./islands/MacroProgressBar.tsx";
+import * as $MealScan from "./islands/MealScan.tsx";
 import * as $RecipeBrowser from "./islands/RecipeBrowser.tsx";
 import * as $RecipeForm from "./islands/RecipeForm.tsx";
 import * as $RegisterForm from "./islands/RegisterForm.tsx";
 import * as $ResetPasswordForm from "./islands/ResetPasswordForm.tsx";
+import * as $TrackEvent from "./islands/TrackEvent.tsx";
 import * as $TrendsView from "./islands/TrendsView.tsx";
 import * as $UpcLookup from "./islands/UpcLookup.tsx";
 import type { Manifest } from "$fresh/server.ts";
@@ -82,9 +96,12 @@ const manifest = {
     "./routes/_app.tsx": $_app,
     "./routes/_layout.tsx": $_layout,
     "./routes/_middleware.ts": $_middleware,
+    "./routes/account.tsx": $account,
     "./routes/api/account/export.ts": $api_account_export,
     "./routes/api/account/index.ts": $api_account_index,
     "./routes/api/account/password.ts": $api_account_password,
+    "./routes/api/account/preferences.ts": $api_account_preferences,
+    "./routes/api/analyze-meal.ts": $api_analyze_meal,
     "./routes/api/analyze.ts": $api_analyze,
     "./routes/api/auth/forgot-password.ts": $api_auth_forgot_password,
     "./routes/api/auth/login.ts": $api_auth_login,
@@ -92,7 +109,12 @@ const manifest = {
     "./routes/api/auth/refresh.ts": $api_auth_refresh,
     "./routes/api/auth/register.ts": $api_auth_register,
     "./routes/api/auth/reset-password.ts": $api_auth_reset_password,
+    "./routes/api/billing/checkout.ts": $api_billing_checkout,
+    "./routes/api/billing/portal.ts": $api_billing_portal,
+    "./routes/api/billing/webhook.ts": $api_billing_webhook,
+    "./routes/api/coach.ts": $api_coach,
     "./routes/api/event.ts": $api_event,
+    "./routes/api/export.ts": $api_export,
     "./routes/api/foods/[id].ts": $api_foods_id_,
     "./routes/api/foods/community.ts": $api_foods_community,
     "./routes/api/foods/index.ts": $api_foods_index,
@@ -128,16 +150,20 @@ const manifest = {
     "./routes/reset-password.tsx": $reset_password,
     "./routes/scan.tsx": $scan,
     "./routes/settings.tsx": $settings,
+    "./routes/terms.tsx": $terms,
     "./routes/trends.tsx": $trends,
     "./routes/upc.tsx": $upc,
   },
   islands: {
     "./islands/BarcodeScanner.tsx": $BarcodeScanner,
+    "./islands/BillingActions.tsx": $BillingActions,
     "./islands/CameraCapture.tsx": $CameraCapture,
     "./islands/ChangePasswordForm.tsx": $ChangePasswordForm,
+    "./islands/CoachCard.tsx": $CoachCard,
     "./islands/DailyLogManager.tsx": $DailyLogManager,
     "./islands/DeleteAccountForm.tsx": $DeleteAccountForm,
     "./islands/DeleteButton.tsx": $DeleteButton,
+    "./islands/EmailPrefToggle.tsx": $EmailPrefToggle,
     "./islands/FoodBrowser.tsx": $FoodBrowser,
     "./islands/FoodLogForm.tsx": $FoodLogForm,
     "./islands/FoodSearch.tsx": $FoodSearch,
@@ -146,10 +172,12 @@ const manifest = {
     "./islands/ImageCropper.tsx": $ImageCropper,
     "./islands/LoginForm.tsx": $LoginForm,
     "./islands/MacroProgressBar.tsx": $MacroProgressBar,
+    "./islands/MealScan.tsx": $MealScan,
     "./islands/RecipeBrowser.tsx": $RecipeBrowser,
     "./islands/RecipeForm.tsx": $RecipeForm,
     "./islands/RegisterForm.tsx": $RegisterForm,
     "./islands/ResetPasswordForm.tsx": $ResetPasswordForm,
+    "./islands/TrackEvent.tsx": $TrackEvent,
     "./islands/TrendsView.tsx": $TrendsView,
     "./islands/UpcLookup.tsx": $UpcLookup,
   },

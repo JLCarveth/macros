@@ -37,10 +37,25 @@ until this has been saved at least once in that mode.
 
 ## 3. Failed payments (both modes)
 
-Settings → Billing → **Subscriptions and emails** → manage failed payments:
-turn on Smart Retries, and choose **cancel the subscription** (or *mark as
-unpaid*) once all retries fail. Users keep Pro while `past_due`, so this
-setting decides how long a non-paying user keeps access.
+Open the subscription retry settings page at
+<https://dashboard.stripe.com/revenue_recovery/retries> (open it while in the
+mode you're configuring), or search the dashboard for **"retries"**.
+
+The page has these sections. Set them as follows:
+
+- **Card payments:** leave the default retry policy (Stripe's automatic
+  retries, on by default). Click **Manage** only if you want to check it.
+- **Local payment methods:** leave as is (no retries enabled). We only take
+  cards.
+- **Subscription status**
+  - *When the first payment attempt for a renewal fails:* **leave the
+    subscription past-due**. Users keep Pro while `past_due`, so this is the
+    grace period while Stripe retries.
+  - *If all retries for a payment fail:* **cancel the subscription**. This
+    sends `customer.subscription.deleted` and the webhook drops the user to
+    Free. Never choose "leave past-due" here, or a non-paying user keeps Pro
+    forever.
+- **Invoice status:** the default (leave the invoice past-due) is fine.
 
 ## 4. Webhook events
 
@@ -59,7 +74,11 @@ invoice.payment_failed
 
 ### Dev: Stripe CLI
 
-There's no public URL in dev, so the CLI forwards events to localhost:
+**Don't create a destination in the dashboard for dev.** The dashboard wizard
+asks for a public endpoint URL, and Stripe's servers can't reach `localhost`.
+Use the Stripe CLI instead. It connects to your sandbox / test mode and
+forwards events to your local server. Nothing needs to be configured in the
+dashboard.
 
 ```bash
 stripe login
@@ -84,14 +103,50 @@ Test cards (any future expiry and any CVC):
 
 ### Prod: dashboard endpoint
 
-Developers → **Webhooks** → **Add endpoint**:
+Make sure the dashboard is in **live mode** (the test-mode toggle is off).
+Then open Developers → **Webhooks** (Stripe Workbench) and click **Add
+destination** (older UI: *Create an event destination*). The wizard has
+these steps:
 
-- URL: `https://macros.jlcarveth.dev/api/billing/webhook`
-- Events: the list above (not "all events")
+**Step 1: Select events**
 
-Copy the endpoint's **Signing secret** into `/opt/macros/.env` as
-`STRIPE_WEBHOOK_SECRET`, then restart the web service. The endpoint page shows
-every delivery and its response. Check it after the first real payment.
+| Field | Choose | Why |
+|---|---|---|
+| Events from | **Your account** | "Connected accounts" is for Stripe Connect platforms. We aren't one. |
+| API version | **The account's default version** (pre-selected; it's the one shown under Developers → *API version*) | We don't pin a version in code (`utils/stripe.ts` sends no `Stripe-Version`), so API calls use the account default. Keep the webhook on the same version so payloads match what the API returns. The handler already copes with both the old and new invoice shapes. |
+| Payload style | **Snapshot** | The handler reads `event.data.object`. "Thin" events send only IDs and use a different, v2-only event format that the code doesn't parse. |
+| Events | Search for and tick each of the 8 events listed above | Don't pick "all events": every extra event costs a request and adds log noise. |
+
+Click **Continue**.
+
+**Step 2: Choose destination type**
+
+Pick **Webhook endpoint**. The other options (Amazon EventBridge, Azure Event
+Grid) aren't used here. Click **Continue**.
+
+**Step 3: Configure your destination**
+
+| Field | Value |
+|---|---|
+| Destination name | anything, e.g. `macroscope-prod` |
+| Endpoint URL | `https://macros.jlcarveth.dev/api/billing/webhook` |
+| Description | optional |
+
+Click **Create destination**.
+
+**After creating it**
+
+On the destination's page, click **Reveal** next to *Signing secret*. Copy
+the `whsec_...` value into `/opt/macros/.env` as `STRIPE_WEBHOOK_SECRET`, then
+restart the web service. Each destination has its own secret, and it isn't the
+same as the CLI secret you use in dev.
+
+The destination page lists every delivery with its HTTP response. After the
+first real payment, check it for 200s. A 400 there usually means the signing
+secret is wrong or the server clock is off.
+
+To change events later, open the destination and use **⋯** → **Edit
+destination**. The URL and secret stay the same.
 
 The server clock must be NTP-synced. Signatures older than 5 minutes are
 rejected as replays.

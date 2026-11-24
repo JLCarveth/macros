@@ -4,6 +4,7 @@ import {
   retrieveSubscription,
   type StripeEvent,
   subscriptionPeriodEnd,
+  subscriptionWillCancel,
 } from "../../../utils/stripe.ts";
 import {
   getUserIdByStripeCustomerId,
@@ -61,7 +62,7 @@ async function syncSubscription(subscriptionId: string): Promise<void> {
     status: sub.status as SubscriptionStatus,
     priceId: sub?.items?.data?.[0]?.price?.id ?? null,
     currentPeriodEnd: subscriptionPeriodEnd(sub),
-    cancelAtPeriodEnd: Boolean(sub.cancel_at_period_end),
+    cancelAtPeriodEnd: subscriptionWillCancel(sub),
   });
 
   await syncUserPlanFromSubscriptions(userId, PRO_STATUSES);
