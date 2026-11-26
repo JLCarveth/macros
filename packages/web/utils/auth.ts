@@ -2,6 +2,7 @@
  * Authentication utilities using JWT with HTTP-only cookies
  */
 
+import type { SignupAttribution } from "./attribution.ts";
 import { create, verify, getNumericDate, decode } from "https://deno.land/x/djwt@v3.0.2/mod.ts";
 import { encodeHex } from "$std/encoding/hex.ts";
 import type { User, JWTPayload } from "@nutrition-llama/shared";
@@ -316,7 +317,8 @@ export async function requireAuth(req: Request): Promise<AuthResult> {
 export async function registerUser(
   email: string,
   password: string,
-  displayName?: string
+  displayName?: string,
+  attribution?: SignupAttribution,
 ): Promise<User> {
   // Check if user already exists
   const existing = await getUserByEmail(email);
@@ -326,7 +328,7 @@ export async function registerUser(
 
   // Hash password and create user
   const passwordHash = await hashPassword(password);
-  return await createUser(email, passwordHash, displayName);
+  return await createUser(email, passwordHash, displayName, attribution);
 }
 
 // Login

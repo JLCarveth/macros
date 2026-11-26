@@ -9,7 +9,12 @@ export const handler: Handlers = {
 
     try {
       const body = await req.text();
-      const clientIp = (ctx.remoteAddr as Deno.NetAddr)?.hostname || "127.0.0.1";
+      // Behind nginx remoteAddr is always 127.0.0.1, which makes Plausible
+      // count every visitor as one. Use the client IP nginx forwards.
+      const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]
+        ?.trim();
+      const clientIp = forwarded || req.headers.get("x-real-ip") ||
+        (ctx.remoteAddr as Deno.NetAddr)?.hostname || "127.0.0.1";
 
       const resp = await fetch(`${plausibleUrl}/api/event`, {
         method: "POST",

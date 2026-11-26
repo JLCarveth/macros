@@ -1,4 +1,5 @@
 import { type PageProps } from "$fresh/server.ts";
+import { ATTRIBUTION_SCRIPT } from "../utils/attribution.ts";
 
 const plausibleDomain = Deno.env.get("PLAUSIBLE_DOMAIN");
 const plausibleEnabled = !!Deno.env.get("PLAUSIBLE_URL") && !!plausibleDomain;
@@ -18,6 +19,8 @@ export default function App({ Component }: PageProps) {
               `try{document.cookie="tz="+encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)+";path=/;max-age=31536000;samesite=lax"}catch(e){}`,
           }}
         />
+        {/* First-touch signup attribution (utm_source / referrer). */}
+        <script dangerouslySetInnerHTML={{ __html: ATTRIBUTION_SCRIPT }} />
 {plausibleEnabled && (
           <script
             defer

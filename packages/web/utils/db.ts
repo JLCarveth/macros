@@ -57,11 +57,15 @@ const sql = postgres({
 export async function createUser(
   email: string,
   passwordHash: string,
-  displayName?: string
+  displayName?: string,
+  attribution?: { source: string | null; campaign: string | null },
 ): Promise<User> {
   const [row] = await sql`
-    INSERT INTO users (email, password_hash, display_name)
-    VALUES (${email}, ${passwordHash}, ${displayName || null})
+    INSERT INTO users (email, password_hash, display_name, signup_source, signup_campaign)
+    VALUES (
+      ${email}, ${passwordHash}, ${displayName || null},
+      ${attribution?.source ?? null}, ${attribution?.campaign ?? null}
+    )
     RETURNING id, email, display_name, token_version, plan, stripe_customer_id, created_at, updated_at
   `;
 
@@ -1962,4 +1966,74 @@ export async function exportUserData(userId: string): Promise<UserDataExport | n
       createdAt: row.created_at as Date,
     })),
   };
+}
+
+// ============ FUNNEL REPORT ============
+
+export interface FunnelUserRow {
+  createdAt: Date;
+  source: string;
+  campaign: string | null;
+  /** Logged any food within 24h of signup. */
+  logged24h: boolean;
+  /** Used any AI action (label scan, meal scan, coach). */
+  usedAi: boolean;
+  /** Logged on 3+ distinct days within the first 7 days. */
+  active3of7: boolean;
+  /** Used up the free label-scan allowance. */
+  hitScanLimit: boolean;
+  /** Ever started a Stripe subscription. */
+  everSubscribed: boolean;
+  /** Subscription currently grants Pro. */
+  paying: boolean;
+}
+
+/**
+ * One row per real user who signed up in the last `days` days, with each
+ * funnel step as a boolean. Aggregated by scripts/funnel_report.ts.
+ */
+export async function getFunnelUsers(
+  days: number,
+  scanLimit: number,
+): Promise<FunnelUserRow[]> {
+  const rows = await sql`
+    SELECT
+      u.created_at,
+      COALESCE(u.signup_source, '(direct)') AS source,
+      u.signup_campaign AS campaign,
+      EXISTS (
+        SELECT 1 FROM food_log f
+        WHERE f.user_id = u.id AND f.created_at < u.created_at + INTERVAL '24 hours'
+      ) AS logged_24h,
+      EXISTS (SELECT 1 FROM ai_usage a WHERE a.user_id = u.id) AS used_ai,
+      (
+        SELECT COUNT(DISTINCT f.logged_date) FROM food_log f
+        WHERE f.user_id = u.id AND f.created_at < u.created_at + INTERVAL '7 days'
+      ) >= 3 AS active_3of7,
+      (
+        SELECT COUNT(*) FROM ai_usage a
+        WHERE a.user_id = u.id AND a.action = 'label_scan'
+      ) >= ${scanLimit} AS hit_scan_limit,
+      EXISTS (SELECT 1 FROM subscriptions s WHERE s.user_id = u.id) AS ever_subscribed,
+      EXISTS (
+        SELECT 1 FROM subscriptions s
+        WHERE s.user_id = u.id AND s.status IN ('active', 'trialing', 'past_due')
+      ) AS paying
+    FROM users u
+    WHERE u.email <> 'system@nutrition-llama.com'
+      AND u.created_at >= NOW() - (${days} * INTERVAL '1 day')
+    ORDER BY u.created_at
+  `;
+
+  return rows.map((row) => ({
+    createdAt: new Date(row.created_at),
+    source: row.source,
+    campaign: row.campaign,
+    logged24h: row.logged_24h,
+    usedAi: row.used_ai,
+    active3of7: row.active_3of7,
+    hitScanLimit: row.hit_scan_limit,
+    everSubscribed: row.ever_subscribed,
+    paying: row.paying,
+  }));
 }

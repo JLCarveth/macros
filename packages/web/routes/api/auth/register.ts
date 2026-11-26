@@ -5,6 +5,7 @@ import {
   createRefreshTokenForUser,
   setAuthCookies,
 } from "../../../utils/auth.ts";
+import { getSignupAttribution } from "../../../utils/attribution.ts";
 
 export const handler: Handlers = {
   async POST(req) {
@@ -37,7 +38,12 @@ export const handler: Handlers = {
       }
 
       // Register user
-      const user = await registerUser(email, password, displayName);
+      const user = await registerUser(
+        email,
+        password,
+        displayName,
+        getSignupAttribution(req),
+      );
 
       // Create tokens
       const accessToken = await createAccessToken(user);
