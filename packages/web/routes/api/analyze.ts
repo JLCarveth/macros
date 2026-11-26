@@ -29,7 +29,7 @@ export const handler: Handlers = {
 
     try {
       // Get the API URL from environment
-      const apiUrl = Deno.env.get("NUTRITION_API_URL") || "http://localhost:3000";
+      const apiUrl = Deno.env.get("NUTRITION_API_URL") || "http://127.0.0.1:3000";
 
       // Get the form data from the request
       const formData = await req.formData();
@@ -50,6 +50,8 @@ export const handler: Handlers = {
       const response = await fetch(`${apiUrl}/analyze-nutrition`, {
         method: "POST",
         body: forwardFormData,
+        // Slightly above the API's own LLM timeout.
+        signal: AbortSignal.timeout(60_000),
       });
 
       if (!response.ok) {
@@ -71,6 +73,12 @@ export const handler: Handlers = {
       });
     } catch (error) {
       console.error("Analyze proxy error:", error);
+      if (error instanceof DOMException && error.name === "TimeoutError") {
+        return new Response(
+          JSON.stringify({ error: "The scan took too long. Please try again." }),
+          { status: 504, headers: { "Content-Type": "application/json" } },
+        );
+      }
       return new Response(
         JSON.stringify({ error: "Failed to analyze image" }),
         { status: 500, headers: { "Content-Type": "application/json" } }

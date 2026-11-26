@@ -8,6 +8,7 @@ import { trackEvent } from "../utils/analytics.ts";
 import ErrorAlert from "../components/ErrorAlert.tsx";
 import { Button, Card, SelectInput } from "../components/ui/index.ts";
 import { localToday } from "../utils/date.ts";
+import { readImageFile } from "../utils/image.ts";
 
 type ScanState = "idle" | "preview" | "analyzing" | "results" | "saving";
 
@@ -33,13 +34,12 @@ export default function MealScan() {
     const file = input.files?.[0];
     if (!file) return;
     setError("");
-    const reader = new FileReader();
-    reader.onload = () => {
-      setImage(reader.result as string);
-      setState("preview");
-    };
-    reader.onerror = () => setError("Failed to read the selected image.");
-    reader.readAsDataURL(file);
+    readImageFile(file)
+      .then((dataUrl) => {
+        setImage(dataUrl);
+        setState("preview");
+      })
+      .catch((err) => setError(err.message));
     input.value = "";
   };
 
@@ -57,7 +57,8 @@ export default function MealScan() {
         method: "POST",
         body: formData,
       });
-      const data = await analyzeRes.json();
+      // A proxy error page (e.g. 413 from nginx) isn't JSON.
+      const data = await analyzeRes.json().catch(() => ({}));
       if (!analyzeRes.ok) {
         if (analyzeRes.status === 402) {
           trackEvent("hit_paywall", { feature: "meal_scan" });

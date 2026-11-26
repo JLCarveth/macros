@@ -73,7 +73,7 @@ Deno Fresh 2.0 application with Preact and TailwindCSS. Features camera capture,
    REFRESH_TOKEN_SECRET=<32-byte-secret>
 
    # API URL for frontend
-   NUTRITION_API_URL=http://localhost:3000
+   NUTRITION_API_URL=http://127.0.0.1:3000
 
    # LLM Configuration
    LLM_API_URL=http://localhost:1234/v1   # OpenAI-compatible endpoint

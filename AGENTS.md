@@ -128,7 +128,7 @@ Required in `.env`:
 ```bash
 ACCESS_TOKEN_SECRET=<32-byte-secret>
 REFRESH_TOKEN_SECRET=<32-byte-secret>
-NUTRITION_API_URL=http://localhost:3000
+NUTRITION_API_URL=http://127.0.0.1:3000
 ```
 
 ### API-specific

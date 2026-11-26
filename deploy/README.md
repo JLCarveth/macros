@@ -53,7 +53,7 @@ ACCESS_TOKEN_SECRET=<32-byte-secret>
 REFRESH_TOKEN_SECRET=<32-byte-secret>
 
 # API (for web frontend)
-NUTRITION_API_URL=http://localhost:3000
+NUTRITION_API_URL=http://127.0.0.1:3000
 
 # Transactional email (password reset) via Resend
 RESEND_API_KEY=re_xxxxxxxxx

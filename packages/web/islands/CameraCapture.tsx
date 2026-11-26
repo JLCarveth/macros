@@ -2,6 +2,7 @@ import { useState, useRef, lazy, Suspense } from "preact/compat";
 import type { NutritionData } from "@nutrition-llama/shared";
 import ImageCropper from "./ImageCropper.tsx";
 import { trackEvent } from "../utils/analytics.ts";
+import { readImageFile } from "../utils/image.ts";
 import { FREE_LABEL_SCAN_LIMIT } from "../utils/plan_limits.ts";
 import ErrorAlert from "../components/ErrorAlert.tsx";
 import UpgradePrompt from "../components/UpgradePrompt.tsx";
@@ -50,15 +51,12 @@ export default function CameraCapture(
     if (!file) return;
 
     setError("");
-    const reader = new FileReader();
-    reader.onload = () => {
-      setCapturedImage(reader.result as string);
-      setState("preview");
-    };
-    reader.onerror = () => {
-      setError("Failed to read the selected image.");
-    };
-    reader.readAsDataURL(file);
+    readImageFile(file)
+      .then((dataUrl) => {
+        setCapturedImage(dataUrl);
+        setState("preview");
+      })
+      .catch((err) => setError(err.message));
 
     // Reset input so the same file can be re-selected
     input.value = "";
