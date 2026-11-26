@@ -3,7 +3,28 @@ import { trackEvent } from "../utils/analytics.ts";
 import ErrorAlert from "../components/ErrorAlert.tsx";
 import { Button } from "../components/ui/index.ts";
 
-export default function RegisterForm() {
+interface RegisterFormProps {
+  /** Pro plan the visitor chose on the landing page; go to checkout after signup. */
+  plan?: "monthly" | "annual";
+}
+
+/** Start Stripe Checkout for the new account; returns the redirect URL. */
+async function checkoutUrl(interval: "monthly" | "annual"): Promise<string> {
+  try {
+    const res = await fetch("/api/billing/checkout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ interval }),
+    });
+    const data = await res.json();
+    if (res.ok && data.url) return data.url;
+  } catch {
+    // Fall through to the account page, which has the checkout buttons.
+  }
+  return "/account";
+}
+
+export default function RegisterForm({ plan }: RegisterFormProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -47,8 +68,12 @@ export default function RegisterForm() {
         return;
       }
 
-      // Redirect to dashboard on success
-      trackEvent("Signup");
+      trackEvent("Signup", plan ? { plan } : undefined);
+      if (plan) {
+        trackEvent("start_checkout", { interval: plan, source: "signup" });
+        globalThis.location.href = await checkoutUrl(plan);
+        return;
+      }
       globalThis.location.href = "/dashboard";
     } catch (err) {
       setError("An error occurred. Please try again.");

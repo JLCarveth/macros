@@ -1,6 +1,12 @@
 import { Head } from "$fresh/runtime.ts";
 import { Handlers, PageProps } from "$fresh/server.ts";
 import TrackEvent from "../islands/TrackEvent.tsx";
+import { getAppUrl } from "../utils/email.ts";
+
+const TITLE = "MacroScope — Your macros, straight from the label";
+const DESCRIPTION =
+  "Snap any Nutrition Facts table and MacroScope logs the exact numbers. " +
+  "Free barcode scanning, no ads. No label? Snap the plate. Pro is $24/year.";
 
 export const handler: Handlers = {
   GET(req, ctx) {
@@ -19,7 +25,21 @@ export default function Home() {
   return (
     <>
       <Head>
-        <title>MacroScope — Know What You're Eating</title>
+        <title>{TITLE}</title>
+        <meta name="description" content={DESCRIPTION} />
+        <link rel="canonical" href={`${getAppUrl()}/`} />
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content="MacroScope" />
+        <meta property="og:title" content={TITLE} />
+        <meta property="og:description" content={DESCRIPTION} />
+        <meta property="og:url" content={`${getAppUrl()}/`} />
+        <meta property="og:image" content={`${getAppUrl()}/og.png`} />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={TITLE} />
+        <meta name="twitter:description" content={DESCRIPTION} />
+        <meta name="twitter:image" content={`${getAppUrl()}/og.png`} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
           rel="preconnect"
@@ -77,25 +97,25 @@ export default function Home() {
             {/* Left: copy */}
             <div class="lg:col-span-7">
               <span class="fade-up-1 inline-block text-xs font-medium tracking-widest text-primary-600 uppercase mb-7">
-                Nutrition Tracking
+                Macro tracking without the guesswork
               </span>
 
               <h1
                 class="font-display fade-up-2 text-ink"
                 style="font-family:'Fraunces',Georgia,serif; font-weight:700; font-size:clamp(2.75rem,6vw,5rem); line-height:1.08; margin-bottom:1.5rem;"
               >
-                Know what<br />
-                you're eating.<br />
-                <em style="font-style:italic; color:#16a34a;">Every time.</em>
+                Your macros,<br />
+                straight from<br />
+                <em style="font-style:italic; color:#16a34a;">the label.</em>
               </h1>
 
               <p
                 class="text-gray-500 leading-relaxed max-w-md fade-up-3"
                 style="font-size:1.125rem; margin-bottom:2.5rem;"
               >
-                Point your camera at any nutrition label — MacroScope reads
-                every value on it and saves it to your food library. Log meals in
-                seconds, track macros without a spreadsheet.
+                Snap any Nutrition Facts table, including Canadian bilingual
+                labels, and MacroScope logs the exact numbers. No crowdsourced
+                guesses. Free barcode scanning, no ads. No label? Snap the plate.
               </p>
 
               <div class="flex flex-wrap items-center gap-4 fade-up-4">
@@ -155,7 +175,7 @@ export default function Home() {
                 <div
                   class="card-badge absolute -top-3 -right-6 bg-primary-600 text-white text-xs font-medium px-3 py-1.5 rounded-full shadow-lg whitespace-nowrap"
                 >
-                  3 labels scanned today 🦙
+                  ✓ Read from the label
                 </div>
               </div>
             </div>
@@ -208,6 +228,35 @@ export default function Home() {
           </div>
         </section>
 
+        {/* ── Why MacroScope ───────────────────────────────────── */}
+        <section class="border-t border-gray-100 bg-warm">
+          <div class="max-w-5xl mx-auto px-6 lg:px-8 py-16">
+            <div class="grid md:grid-cols-3 gap-8">
+              <div>
+                <h3 class="font-semibold text-ink text-lg mb-2">Exact, not guessed</h3>
+                <p class="text-gray-500 text-sm leading-relaxed">
+                  Crowdsourced databases are full of wrong and duplicate entries.
+                  MacroScope reads the numbers off the package you're holding.
+                </p>
+              </div>
+              <div>
+                <h3 class="font-semibold text-ink text-lg mb-2">Barcode scanning is free</h3>
+                <p class="text-gray-500 text-sm leading-relaxed">
+                  Plenty of popular trackers put the barcode scanner behind a
+                  subscription. Here it's free, forever, with no ads.
+                </p>
+              </div>
+              <div>
+                <h3 class="font-semibold text-ink text-lg mb-2">$24 a year, not $80</h3>
+                <p class="text-gray-500 text-sm leading-relaxed">
+                  Pro adds unlimited label scans, photo-of-your-plate estimates
+                  and an AI macro coach for about $2 a month.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* ── Pricing ──────────────────────────────────────────── */}
         <section id="pricing" class="border-t border-gray-100 bg-white">
           <TrackEvent event="view_pricing" />
@@ -222,7 +271,9 @@ export default function Home() {
               >
                 Simple, honest pricing
               </h2>
-              <p class="text-gray-500 mt-3">Start free. Upgrade when the AI coach earns its keep.</p>
+              <p class="text-gray-500 mt-3">
+                Start free. Upgrade when you want unlimited scans and snap-a-meal.
+              </p>
             </div>
 
             <div class="grid md:grid-cols-2 gap-6 max-w-3xl mx-auto">
@@ -257,20 +308,71 @@ export default function Home() {
                   <span class="font-display text-ink" style="font-family:'Fraunces',Georgia,serif; font-size:2.5rem; font-weight:700;">$24</span>
                   <span class="text-gray-400 text-sm"> / year</span>
                 </div>
-                <p class="text-xs text-gray-400 mb-6">or $3.99/month — annual saves ~50%</p>
+                <p class="text-xs text-gray-400 mb-1">or $3.99/month — annual saves ~50%</p>
+                <p class="text-xs text-primary-700 font-medium mb-6">
+                  Founding member price: keep $24/year for as long as you stay subscribed.
+                </p>
                 <ul class="space-y-2 text-sm text-gray-600 flex-1">
+                  <li>✓ <strong class="text-ink">Unlimited label scans</strong></li>
                   <li>✓ <strong class="text-ink">Snap-a-meal</strong> — photo → macros</li>
                   <li>✓ <strong class="text-ink">AI macro coach</strong> — daily suggestions</li>
                   <li>✓ Unlimited history &amp; trends</li>
                   <li>✓ Weekly email report</li>
                   <li>✓ CSV export</li>
-                  <li>✓ Unlimited recipes &amp; goals</li>
+                  <li>✓ Unlimited recipes</li>
                 </ul>
-                <a href="/register" class="pill-btn bg-primary-600 text-white hover:bg-primary-700 mt-7 justify-center">
+                <a href="/register?plan=annual" class="pill-btn bg-primary-600 text-white hover:bg-primary-700 mt-7 justify-center">
                   Start with Pro →
+                </a>
+                <a href="/register?plan=monthly" class="text-xs text-gray-500 hover:text-primary-600 text-center mt-3">
+                  Prefer monthly? $3.99/month
                 </a>
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* ── FAQ ─────────────────────────────────────────────── */}
+        <section class="border-t border-gray-100 bg-white">
+          <div class="max-w-3xl mx-auto px-6 lg:px-8 py-16">
+            <h2
+              class="font-display text-ink mb-8"
+              style="font-family:'Fraunces',Georgia,serif; font-weight:700; font-size:clamp(1.75rem,3vw,2.25rem);"
+            >
+              Questions
+            </h2>
+            <dl class="space-y-6 text-sm">
+              <div>
+                <dt class="font-semibold text-ink mb-1">Can I cancel anytime?</dt>
+                <dd class="text-gray-500 leading-relaxed">
+                  Yes. Cancel in one click from your account page; you keep Pro
+                  until the end of the period you paid for.
+                </dd>
+              </div>
+              <div>
+                <dt class="font-semibold text-ink mb-1">Is there an app to install?</dt>
+                <dd class="text-gray-500 leading-relaxed">
+                  MacroScope runs in your phone's browser, so there's nothing to
+                  download. Add it to your home screen for one-tap access.
+                </dd>
+              </div>
+              <div>
+                <dt class="font-semibold text-ink mb-1">What happens to my data?</dt>
+                <dd class="text-gray-500 leading-relaxed">
+                  It's yours. No ads, no selling data, and you can export or
+                  delete your account at any time. See the{" "}
+                  <a href="/privacy" class="underline">privacy policy</a>.
+                </dd>
+              </div>
+              <div>
+                <dt class="font-semibold text-ink mb-1">How accurate are photo-of-a-plate estimates?</dt>
+                <dd class="text-gray-500 leading-relaxed">
+                  They're estimates, good for restaurant meals and home cooking
+                  when there's no label. For packaged food, scan the label or
+                  barcode for exact numbers.
+                </dd>
+              </div>
+            </dl>
           </div>
         </section>
 
