@@ -4,6 +4,7 @@ import { requireAuth } from "../utils/auth.ts";
 import type { User, WeightLogEntry, TrendsData } from "@nutrition-llama/shared";
 import { getWeightLog, getCalorieTrend, getLoggingStreak } from "../utils/db.ts";
 import { FREE_TRENDS_DAYS, isPro } from "../utils/plan.ts";
+import { addDays, todayForRequest } from "../utils/date.ts";
 import TrendsView from "../islands/TrendsView.tsx";
 import PageShell from "../components/PageShell.tsx";
 import PageHeader from "../components/PageHeader.tsx";
@@ -28,18 +29,15 @@ export const handler: Handlers<TrendsPageData> = {
     const limited = !pro && requestedDays > FREE_TRENDS_DAYS;
     const daysBack = limited ? FREE_TRENDS_DAYS : requestedDays;
 
-    const now = new Date();
-    const endDate = now.toISOString().split("T")[0];
-    const startDate = new Date(now.getTime() - daysBack * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .split("T")[0];
+    const endDate = todayForRequest(req);
+    const startDate = addDays(endDate, -daysBack);
 
     const userId = authResult.user!.id;
 
     const [weightLog, calorieTrend, streak] = await Promise.all([
       getWeightLog(userId, startDate, endDate),
       getCalorieTrend(userId, startDate, endDate),
-      getLoggingStreak(userId),
+      getLoggingStreak(userId, endDate),
     ]);
 
     return ctx.render({

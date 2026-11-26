@@ -4,6 +4,7 @@ import { requireAuth } from "../utils/auth.ts";
 import type { User, DailySummary, UserGoals } from "@nutrition-llama/shared";
 import { getDailySummary, getUserGoals } from "../utils/db.ts";
 import { isPro } from "../utils/plan.ts";
+import { todayForRequest } from "../utils/date.ts";
 import MacroProgressBar from "../islands/MacroProgressBar.tsx";
 import CoachCard from "../islands/CoachCard.tsx";
 import PageShell from "../components/PageShell.tsx";
@@ -15,6 +16,7 @@ interface DashboardData {
   summary: DailySummary | null;
   goals: UserGoals | null;
   pro: boolean;
+  today: string;
 }
 
 export const handler: Handlers<DashboardData> = {
@@ -24,7 +26,7 @@ export const handler: Handlers<DashboardData> = {
       return authResult.redirect;
     }
 
-    const today = new Date().toISOString().split("T")[0];
+    const today = todayForRequest(req);
     const [summary, goals] = await Promise.all([
       getDailySummary(authResult.user!.id, today),
       getUserGoals(authResult.user!.id),
@@ -35,13 +37,16 @@ export const handler: Handlers<DashboardData> = {
       summary,
       goals,
       pro: isPro(authResult.user!),
+      today,
     });
   },
 };
 
 export default function Dashboard({ data }: PageProps<DashboardData>) {
   const { user, summary, goals, pro } = data;
-  const today = new Date().toLocaleDateString("en-US", {
+  // Format the user's local date at UTC midnight so the server's TZ can't shift it.
+  const today = new Date(`${data.today}T00:00:00Z`).toLocaleDateString("en-US", {
+    timeZone: "UTC",
     weekday: "long",
     year: "numeric",
     month: "long",

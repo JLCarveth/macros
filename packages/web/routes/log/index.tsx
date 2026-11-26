@@ -1,6 +1,7 @@
 import { Head } from "$fresh/runtime.ts";
 import { Handlers } from "$fresh/server.ts";
 import { requireAuth } from "../../utils/auth.ts";
+import { todayForRequest } from "../../utils/date.ts";
 
 export const handler: Handlers = {
   async GET(req, _ctx) {
@@ -10,7 +11,7 @@ export const handler: Handlers = {
     }
 
     // Redirect to today's log
-    const today = new Date().toISOString().split("T")[0];
+    const today = todayForRequest(req);
     return new Response(null, {
       status: 302,
       headers: { Location: `/log/${today}` },

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "preact/hooks";
 import type { WeightLogEntry, TrendsData } from "@nutrition-llama/shared";
 import { Alert, Button, Card, SelectInput } from "../components/ui/index.ts";
+import { addDays, localToday } from "../utils/date.ts";
 
 type Period = "week" | "month" | "3month" | "year";
 type WeightUnit = "kg" | "lbs";
@@ -238,7 +239,7 @@ function WeightEntryForm({
 }) {
   const [weightValue, setWeightValue] = useState("");
   const [bodyFatPct, setBodyFatPct] = useState("");
-  const [loggedDate, setLoggedDate] = useState(new Date().toISOString().split("T")[0]);
+  const [loggedDate, setLoggedDate] = useState(localToday());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -422,12 +423,9 @@ export default function TrendsView({ initialWeightLog, initialTrends, pro }: Tre
   const fetchData = async (p: Period) => {
     setLoading(true);
     try {
-      const now = new Date();
-      const endDate = now.toISOString().split("T")[0];
+      const endDate = localToday();
       const daysBack = periodDays[p];
-      const startDate = new Date(now.getTime() - daysBack * 24 * 60 * 60 * 1000)
-        .toISOString()
-        .split("T")[0];
+      const startDate = addDays(endDate, -daysBack);
 
       const [weightRes, trendsRes] = await Promise.all([
         fetch(`/api/weight?start=${startDate}&end=${endDate}`),

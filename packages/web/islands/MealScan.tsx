@@ -7,6 +7,7 @@ import type {
 import { trackEvent } from "../utils/analytics.ts";
 import ErrorAlert from "../components/ErrorAlert.tsx";
 import { Button, Card, SelectInput } from "../components/ui/index.ts";
+import { localToday } from "../utils/date.ts";
 
 type ScanState = "idle" | "preview" | "analyzing" | "results" | "saving";
 
@@ -113,6 +114,7 @@ export default function MealScan() {
           nutritionRecordId: food.id,
           servings: 1,
           mealType,
+          loggedDate: localToday(),
         }),
       });
       if (!logRes.ok) {

@@ -5,6 +5,7 @@ import ErrorAlert from "../components/ErrorAlert.tsx";
 import FoodFields from "../components/FoodFields.tsx";
 import NutritionFactsPanel from "../components/NutritionFactsPanel.tsx";
 import { Button, SelectInput } from "../components/ui/index.ts";
+import { localToday } from "../utils/date.ts";
 
 // Lazy load BarcodeScanner to prevent zxing-wasm from blocking hydration
 const BarcodeScanner = lazy(() => import("./BarcodeScanner.tsx"));
@@ -67,7 +68,7 @@ export default function FoodLogForm({ mode, foodId, foodName, initialUpc, foodNu
   const [servings, setServings] = useState("1");
   const [amountUnit, setAmountUnit] = useState<"servings" | "g" | "ml" | "unit">("servings");
   const [mealType, setMealType] = useState<MealType>("snack");
-  const [loggedDate, setLoggedDate] = useState(new Date().toISOString().split("T")[0]);
+  const [loggedDate, setLoggedDate] = useState(localToday());
 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);

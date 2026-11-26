@@ -7,6 +7,7 @@ import {
   recordAiUsage,
 } from "../../utils/db.ts";
 import { checkAiAllowance, isPro, paywallResponse } from "../../utils/plan.ts";
+import { todayForRequest } from "../../utils/date.ts";
 import { rateLimit, rateLimitResponse } from "../../utils/ratelimit.ts";
 
 function json(body: unknown, status = 200): Response {
@@ -107,7 +108,7 @@ export const handler: Handlers = {
         });
       }
 
-      const today = new Date().toISOString().split("T")[0];
+      const today = todayForRequest(req);
       const summary = await getDailySummary(user.id, today);
 
       const remaining = {

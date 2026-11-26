@@ -3,6 +3,7 @@ import { Handlers, PageProps } from "$fresh/server.ts";
 import { requireAuth } from "../../utils/auth.ts";
 import type { User, DailySummary, UserGoals } from "@nutrition-llama/shared";
 import { getDailySummary, getUserGoals } from "../../utils/db.ts";
+import { addDays, todayForRequest } from "../../utils/date.ts";
 import DailyLogManager from "../../islands/DailyLogManager.tsx";
 import PageShell from "../../components/PageShell.tsx";
 
@@ -11,6 +12,7 @@ interface LogData {
   date: string;
   summary: DailySummary | null;
   goals: UserGoals | null;
+  today: string;
 }
 
 export const handler: Handlers<LogData> = {
@@ -37,29 +39,25 @@ export const handler: Handlers<LogData> = {
       date,
       summary,
       goals,
+      today: todayForRequest(req),
     });
   },
 };
 
 export default function LogDatePage({ data }: PageProps<LogData>) {
-  const { date, summary } = data;
+  const { date, summary, today } = data;
 
-  const displayDate = new Date(date + "T00:00:00").toLocaleDateString("en-US", {
+  const displayDate = new Date(date + "T00:00:00Z").toLocaleDateString("en-US", {
+    timeZone: "UTC",
     weekday: "long",
     year: "numeric",
     month: "long",
     day: "numeric",
   });
 
-  const prevDate = new Date(date + "T00:00:00");
-  prevDate.setDate(prevDate.getDate() - 1);
-  const prevDateStr = prevDate.toISOString().split("T")[0];
+  const prevDateStr = addDays(date, -1);
+  const nextDateStr = addDays(date, 1);
 
-  const nextDate = new Date(date + "T00:00:00");
-  nextDate.setDate(nextDate.getDate() + 1);
-  const nextDateStr = nextDate.toISOString().split("T")[0];
-
-  const today = new Date().toISOString().split("T")[0];
   const isToday = date === today;
   const isFuture = date > today;
 

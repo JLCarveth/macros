@@ -11,6 +11,13 @@ export default function App({ Component }: PageProps) {
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>MacroScope</title>
         <link rel="stylesheet" href="/styles.css" />
+        {/* Remember the browser timezone so the server knows the user's "today". */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              `try{document.cookie="tz="+encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)+";path=/;max-age=31536000;samesite=lax"}catch(e){}`,
+          }}
+        />
 {plausibleEnabled && (
           <script
             defer

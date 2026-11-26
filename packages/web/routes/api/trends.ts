@@ -2,6 +2,7 @@ import { Handlers } from "$fresh/server.ts";
 import { getAuthPayload } from "../../utils/auth.ts";
 import { getCalorieTrend, getLoggingStreak, getUserById } from "../../utils/db.ts";
 import { FREE_TRENDS_DAYS, isPro } from "../../utils/plan.ts";
+import { addDays, todayForRequest } from "../../utils/date.ts";
 
 export const handler: Handlers = {
   async GET(req) {
@@ -12,8 +13,7 @@ export const handler: Handlers = {
       const url = new URL(req.url);
       const period = url.searchParams.get("period") || "week";
 
-      const now = new Date();
-      const endDate = now.toISOString().split("T")[0];
+      const endDate = todayForRequest(req);
       let daysBack: number;
 
       switch (period) {
@@ -39,13 +39,11 @@ export const handler: Handlers = {
         limited = true;
       }
 
-      const startDate = new Date(now.getTime() - daysBack * 24 * 60 * 60 * 1000)
-        .toISOString()
-        .split("T")[0];
+      const startDate = addDays(endDate, -daysBack);
 
       const [calorieTrend, streak] = await Promise.all([
         getCalorieTrend(auth.userId, startDate, endDate),
-        getLoggingStreak(auth.userId),
+        getLoggingStreak(auth.userId, endDate),
       ]);
 
       return new Response(

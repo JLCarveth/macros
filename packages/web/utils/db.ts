@@ -1796,7 +1796,9 @@ export async function countAiUsageLifetime(
 }
 
 export async function getLoggingStreak(
-  userId: string
+  userId: string,
+  /** The user's local "today" (YYYY-MM-DD); defaults to the UTC date. */
+  todayIso: string = new Date().toISOString().split("T")[0],
 ): Promise<{ currentStreak: number; longestStreak: number }> {
   const rows = await sql`
     SELECT DISTINCT logged_date
@@ -1809,13 +1811,14 @@ export async function getLoggingStreak(
     return { currentStreak: 0, longestStreak: 0 };
   }
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  // Compare calendar dates as UTC midnights so the server's TZ can't skew them.
+  const today = new Date(`${todayIso}T00:00:00Z`);
 
   const dates = rows.map((row) => {
-    const d = new Date(row.logged_date);
-    d.setHours(0, 0, 0, 0);
-    return d.getTime();
+    const iso = row.logged_date instanceof Date
+      ? row.logged_date.toISOString().split("T")[0]
+      : String(row.logged_date);
+    return new Date(`${iso}T00:00:00Z`).getTime();
   });
 
   const oneDay = 24 * 60 * 60 * 1000;
