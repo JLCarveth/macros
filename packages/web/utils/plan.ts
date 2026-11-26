@@ -11,24 +11,13 @@
 import type { AiAction, User } from "@nutrition-llama/shared";
 import { countAiUsageLifetime, countAiUsageThisMonth } from "./db.ts";
 
-// ---- Free-tier allowances -------------------------------------------------
+import {
+  FREE_LABEL_SCAN_LIMIT,
+  PRO_MONTHLY_AI_LIMIT,
+  UPGRADE_URL,
+} from "./plan_limits.ts";
 
-/** Lifetime free label scans — a trial of the AI before asking for money. */
-export const FREE_LABEL_SCAN_LIMIT = 10;
-/** Days of trends/history a free user can see. */
-export const FREE_TRENDS_DAYS = 14;
-/** Recipes a free user can save. */
-export const FREE_RECIPE_LIMIT = 3;
-/** Goal presets a free user can save. */
-export const FREE_GOAL_LIMIT = 1;
-
-// ---- Pro fair-use cap -----------------------------------------------------
-
-/** Monthly AI-action cap for Pro users (cost backstop, not a hard error). */
-export const PRO_MONTHLY_AI_LIMIT = 100;
-
-/** Where paywalled responses point the user to upgrade. */
-export const UPGRADE_URL = "/account";
+export * from "./plan_limits.ts";
 
 // deno-lint-ignore no-explicit-any
 type PlanUser = Pick<User, "plan"> | { plan?: string | null } | any;

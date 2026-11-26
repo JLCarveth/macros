@@ -22,6 +22,9 @@ export default function CoachCard() {
     try {
       const res = await fetch("/api/coach");
       const body: CoachResponse = await res.json();
+      if (res.status === 402 || res.status === 403) {
+        trackEvent("hit_paywall", { feature: "coach" });
+      }
       if (!res.ok) throw new Error(body.error || "Could not get suggestions");
       setData(body);
     } catch (err) {

@@ -2,7 +2,9 @@ import { useState, useRef, lazy, Suspense } from "preact/compat";
 import type { NutritionData } from "@nutrition-llama/shared";
 import ImageCropper from "./ImageCropper.tsx";
 import { trackEvent } from "../utils/analytics.ts";
+import { FREE_LABEL_SCAN_LIMIT } from "../utils/plan_limits.ts";
 import ErrorAlert from "../components/ErrorAlert.tsx";
+import UpgradePrompt from "../components/UpgradePrompt.tsx";
 import { Button, Card, SelectInput } from "../components/ui/index.ts";
 
 // Lazy load BarcodeScanner to prevent zxing-wasm from blocking hydration
@@ -16,10 +18,21 @@ interface AnalysisResult extends NutritionData {
 
 interface CameraCaptureProps {
   initialUpc?: string | null;
+  /** Free label scans remaining; null for Pro (no counter shown). */
+  scansLeft?: number | null;
 }
 
-export default function CameraCapture({ initialUpc }: CameraCaptureProps) {
+export default function CameraCapture(
+  { initialUpc, scansLeft: initialScansLeft = null }: CameraCaptureProps,
+) {
   const [state, setState] = useState<CaptureState>("idle");
+  const [scansLeft, setScansLeft] = useState<number | null>(initialScansLeft);
+  // Set when the server refuses a scan (trial used up / fair-use cap).
+  const [paywall, setPaywall] = useState<string | null>(
+    initialScansLeft === 0
+      ? "You've used all your free label scans. Barcode lookup and manual entry stay free."
+      : null,
+  );
   const [error, setError] = useState("");
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
@@ -87,13 +100,23 @@ export default function CameraCapture({ initialUpc }: CameraCaptureProps) {
         body: formData,
       });
 
+      if (analyzeResponse.status === 402) {
+        const errorData = await analyzeResponse.json().catch(() => ({}));
+        trackEvent("hit_paywall", { feature: "label_scan" });
+        setPaywall(errorData.error || "You've used all your free label scans.");
+        setScansLeft(0);
+        setState("preview");
+        return;
+      }
+
       if (!analyzeResponse.ok) {
-        const errorData = await analyzeResponse.json();
+        const errorData = await analyzeResponse.json().catch(() => ({}));
         throw new Error(errorData.error || "Analysis failed");
       }
 
       const result = await analyzeResponse.json();
       setAnalysisResult(result);
+      if (scansLeft !== null) setScansLeft(Math.max(0, scansLeft - 1));
       trackEvent("Scan_Label", { method: "camera" });
       setState("results");
     } catch (err) {
@@ -173,6 +196,22 @@ export default function CameraCapture({ initialUpc }: CameraCaptureProps) {
     <div class="space-y-6">
       <ErrorAlert error={error} />
 
+      {paywall && <UpgradePrompt message={paywall} feature="label_scan" />}
+
+      {!paywall && scansLeft !== null && state === "idle" && (
+        <p class="text-sm text-gray-500 text-center">
+          {scansLeft} of {FREE_LABEL_SCAN_LIMIT} free label scans left
+          {scansLeft <= 3 && (
+            <>
+              {" · "}
+              <a href="/account" class="text-primary-600 font-medium hover:text-primary-700">
+                Go unlimited with Pro
+              </a>
+            </>
+          )}
+        </p>
+      )}
+
       {/* Hidden file inputs */}
       <input
         ref={fileInputRef}
@@ -191,7 +230,7 @@ export default function CameraCapture({ initialUpc }: CameraCaptureProps) {
       />
 
       {/* Idle State */}
-      {state === "idle" && (
+      {state === "idle" && !paywall && (
         <div class="text-center py-12 bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
           <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
@@ -222,7 +261,7 @@ export default function CameraCapture({ initialUpc }: CameraCaptureProps) {
       )}
 
       {/* Preview State */}
-      {state === "preview" && capturedImage && (
+      {state === "preview" && capturedImage && !paywall && (
         <div class="space-y-4">
           <div class="bg-gray-100 rounded-lg overflow-hidden">
             <img src={capturedImage} alt="Captured" class="w-full" />

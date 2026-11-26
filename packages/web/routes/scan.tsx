@@ -2,7 +2,8 @@ import { Head } from "$fresh/runtime.ts";
 import { Handlers, PageProps } from "$fresh/server.ts";
 import { requireAuth } from "../utils/auth.ts";
 import type { User } from "@nutrition-llama/shared";
-import { isPro } from "../utils/plan.ts";
+import { FREE_LABEL_SCAN_LIMIT, isPro } from "../utils/plan.ts";
+import { countAiUsageLifetime } from "../utils/db.ts";
 import CameraCapture from "../islands/CameraCapture.tsx";
 import MealScan from "../islands/MealScan.tsx";
 import PageShell from "../components/PageShell.tsx";
@@ -16,6 +17,8 @@ interface ScanData {
   initialUpc: string | null;
   mode: ScanMode;
   pro: boolean;
+  /** Free label scans remaining; null for Pro. */
+  scansLeft: number | null;
 }
 
 export const handler: Handlers<ScanData> = {
@@ -29,12 +32,14 @@ export const handler: Handlers<ScanData> = {
     const initialUpc = url.searchParams.get("upc");
     const mode: ScanMode = url.searchParams.get("mode") === "meal" ? "meal" : "label";
 
-    return ctx.render({
-      user: authResult.user!,
-      initialUpc,
-      mode,
-      pro: isPro(authResult.user!),
-    });
+    const user = authResult.user!;
+    const pro = isPro(user);
+    const scansLeft = pro ? null : Math.max(
+      0,
+      FREE_LABEL_SCAN_LIMIT - await countAiUsageLifetime(user.id, "label_scan"),
+    );
+
+    return ctx.render({ user, initialUpc, mode, pro, scansLeft });
   },
 };
 
@@ -85,7 +90,7 @@ export default function ScanPage({ data }: PageProps<ScanData>) {
                 feature="meal_scan"
               />
             ))
-          : <CameraCapture initialUpc={data.initialUpc} />}
+          : <CameraCapture initialUpc={data.initialUpc} scansLeft={data.scansLeft} />}
       </PageShell>
     </>
   );

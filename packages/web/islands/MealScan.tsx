@@ -59,6 +59,9 @@ export default function MealScan() {
       });
       const data = await analyzeRes.json();
       if (!analyzeRes.ok) {
+        if (analyzeRes.status === 402) {
+          trackEvent("hit_paywall", { feature: "meal_scan" });
+        }
         // Surface paywall / fair-use messages directly.
         throw new Error(data.error || "Meal analysis failed");
       }

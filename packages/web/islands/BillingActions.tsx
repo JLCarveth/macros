@@ -7,10 +7,12 @@ interface BillingActionsProps {
   isPro: boolean;
   /** A live Stripe subscription exists (possibly unpaid) — manage, don't re-buy. */
   hasSubscription?: boolean;
+  /** Funnel label for where checkout was started (e.g. "account", "label_scan"). */
+  source?: string;
 }
 
 export default function BillingActions(
-  { isPro, hasSubscription = false }: BillingActionsProps,
+  { isPro, hasSubscription = false, source = "account" }: BillingActionsProps,
 ) {
   const [loading, setLoading] = useState<
     "monthly" | "annual" | "portal" | null
@@ -20,7 +22,7 @@ export default function BillingActions(
   const startCheckout = async (interval: "monthly" | "annual") => {
     setLoading(interval);
     setError("");
-    trackEvent("start_checkout", { interval });
+    trackEvent("start_checkout", { interval, source });
     try {
       const res = await fetch("/api/billing/checkout", {
         method: "POST",
