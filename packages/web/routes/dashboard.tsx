@@ -7,6 +7,7 @@ import { isOnTrial, isPro, trialDaysLeft } from "../utils/plan.ts";
 import { todayForRequest } from "../utils/date.ts";
 import MacroProgressBar from "../islands/MacroProgressBar.tsx";
 import CoachCard from "../islands/CoachCard.tsx";
+import QuickRelog from "../islands/QuickRelog.tsx";
 import PageShell from "../components/PageShell.tsx";
 import PageHeader from "../components/PageHeader.tsx";
 import { Card, EmptyState, MacroSummaryGrid } from "../components/ui/index.ts";
@@ -148,6 +149,14 @@ export default function Dashboard({ data }: PageProps<DashboardData>) {
               <p class="text-sm text-gray-500">Scan barcode</p>
             </div>
           </a>
+        </div>
+
+        {/* One-tap re-logging (hidden until the user has logged something) */}
+        <div class="mb-8 empty:hidden">
+          <QuickRelog
+            date={data.today}
+            hasEntries={(summary?.entries.length ?? 0) > 0}
+          />
         </div>
 
         {/* Goals Progress */}

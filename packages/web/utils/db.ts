@@ -2090,3 +2090,59 @@ export async function getTrialsEndingSoon(
 export async function markTrialReminderSent(userId: string): Promise<void> {
   await sql`UPDATE users SET trial_reminder_sent_at = NOW() WHERE id = ${userId}`;
 }
+
+// ============ QUICK RE-LOG ============
+
+export interface RecentLoggedFood {
+  nutritionRecordId: string;
+  name: string;
+  /** Calories per serving. */
+  calories: number;
+  /** Servings and meal used the last time this food was logged. */
+  servings: number;
+  mealType: MealType;
+}
+
+/** The user's most recently logged distinct foods, newest first. */
+export async function getRecentLoggedFoods(
+  userId: string,
+  limit = 8,
+): Promise<RecentLoggedFood[]> {
+  const rows = await sql`
+    SELECT * FROM (
+      SELECT DISTINCT ON (fl.nutrition_record_id)
+        fl.nutrition_record_id, nr.name, nr.calories, fl.servings,
+        fl.meal_type, fl.created_at
+      FROM food_log fl
+      JOIN nutrition_records nr ON nr.id = fl.nutrition_record_id
+      WHERE fl.user_id = ${userId}
+      ORDER BY fl.nutrition_record_id, fl.created_at DESC
+    ) latest
+    ORDER BY created_at DESC
+    LIMIT ${limit}
+  `;
+  return rows.map((row) => ({
+    nutritionRecordId: row.nutrition_record_id as string,
+    name: row.name as string,
+    calories: Number(row.calories),
+    servings: Number(row.servings),
+    mealType: row.meal_type as MealType,
+  }));
+}
+
+/** Copy every entry from one day of the user's log to another. */
+export async function copyFoodLogDay(
+  userId: string,
+  fromDate: string,
+  toDate: string,
+): Promise<number> {
+  const rows = await sql`
+    INSERT INTO food_log (user_id, nutrition_record_id, servings, logged_date, meal_type)
+    SELECT user_id, nutrition_record_id, servings, ${toDate}, meal_type
+    FROM food_log
+    WHERE user_id = ${userId} AND logged_date = ${fromDate}
+    ORDER BY created_at
+    RETURNING id
+  `;
+  return rows.length;
+}

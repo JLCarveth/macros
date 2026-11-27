@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, lazy, Suspense } from "preact/compat";
 import type { DailySummary, MealType, NutritionRecordWithSource, FoodLogEntryWithNutrition, UserGoals } from "@nutrition-llama/shared";
 import FoodSearch from "./FoodSearch.tsx";
+import QuickRelog from "./QuickRelog.tsx";
 
 import MacroProgressBar from "./MacroProgressBar.tsx";
 import { Alert, Button, Card, MacroSummaryGrid, SelectInput } from "../components/ui/index.ts";
@@ -441,6 +442,14 @@ export default function DailyLogManager({ date, initialSummary, goals }: DailyLo
           )}
         </Card>
       )}
+
+      {/* One-tap re-logging of recent foods / previous day */}
+      <QuickRelog
+        date={date}
+        hasEntries={(summary?.entries.length ?? 0) > 0}
+        onLogged={refreshSummary}
+        onError={setError}
+      />
 
       {/* Add Entry Button / Form */}
       <div ref={addFormRef}>

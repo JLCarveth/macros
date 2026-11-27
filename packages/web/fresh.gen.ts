@@ -33,8 +33,10 @@ import * as $api_foods_search from "./routes/api/foods/search.ts";
 import * as $api_foods_upc_code_ from "./routes/api/foods/upc/[code].ts";
 import * as $api_goals from "./routes/api/goals.ts";
 import * as $api_log_id_ from "./routes/api/log/[id].ts";
+import * as $api_log_copy from "./routes/api/log/copy.ts";
 import * as $api_log_daily from "./routes/api/log/daily.ts";
 import * as $api_log_index from "./routes/api/log/index.ts";
+import * as $api_log_recent from "./routes/api/log/recent.ts";
 import * as $api_recipes_id_ from "./routes/api/recipes/[id].ts";
 import * as $api_recipes_index from "./routes/api/recipes/index.ts";
 import * as $api_trends from "./routes/api/trends.ts";
@@ -81,6 +83,7 @@ import * as $ImageCropper from "./islands/ImageCropper.tsx";
 import * as $LoginForm from "./islands/LoginForm.tsx";
 import * as $MacroProgressBar from "./islands/MacroProgressBar.tsx";
 import * as $MealScan from "./islands/MealScan.tsx";
+import * as $QuickRelog from "./islands/QuickRelog.tsx";
 import * as $RecipeBrowser from "./islands/RecipeBrowser.tsx";
 import * as $RecipeForm from "./islands/RecipeForm.tsx";
 import * as $RegisterForm from "./islands/RegisterForm.tsx";
@@ -123,8 +126,10 @@ const manifest = {
     "./routes/api/foods/upc/[code].ts": $api_foods_upc_code_,
     "./routes/api/goals.ts": $api_goals,
     "./routes/api/log/[id].ts": $api_log_id_,
+    "./routes/api/log/copy.ts": $api_log_copy,
     "./routes/api/log/daily.ts": $api_log_daily,
     "./routes/api/log/index.ts": $api_log_index,
+    "./routes/api/log/recent.ts": $api_log_recent,
     "./routes/api/recipes/[id].ts": $api_recipes_id_,
     "./routes/api/recipes/index.ts": $api_recipes_index,
     "./routes/api/trends.ts": $api_trends,
@@ -173,6 +178,7 @@ const manifest = {
     "./islands/LoginForm.tsx": $LoginForm,
     "./islands/MacroProgressBar.tsx": $MacroProgressBar,
     "./islands/MealScan.tsx": $MealScan,
+    "./islands/QuickRelog.tsx": $QuickRelog,
     "./islands/RecipeBrowser.tsx": $RecipeBrowser,
     "./islands/RecipeForm.tsx": $RecipeForm,
     "./islands/RegisterForm.tsx": $RegisterForm,
