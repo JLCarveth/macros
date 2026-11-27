@@ -80,6 +80,7 @@ import * as $FoodSearch from "./islands/FoodSearch.tsx";
 import * as $ForgotPasswordForm from "./islands/ForgotPasswordForm.tsx";
 import * as $GoalSetup from "./islands/GoalSetup.tsx";
 import * as $ImageCropper from "./islands/ImageCropper.tsx";
+import * as $InstallPrompt from "./islands/InstallPrompt.tsx";
 import * as $LoginForm from "./islands/LoginForm.tsx";
 import * as $MacroProgressBar from "./islands/MacroProgressBar.tsx";
 import * as $MealScan from "./islands/MealScan.tsx";
@@ -175,6 +176,7 @@ const manifest = {
     "./islands/ForgotPasswordForm.tsx": $ForgotPasswordForm,
     "./islands/GoalSetup.tsx": $GoalSetup,
     "./islands/ImageCropper.tsx": $ImageCropper,
+    "./islands/InstallPrompt.tsx": $InstallPrompt,
     "./islands/LoginForm.tsx": $LoginForm,
     "./islands/MacroProgressBar.tsx": $MacroProgressBar,
     "./islands/MealScan.tsx": $MealScan,

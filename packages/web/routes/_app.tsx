@@ -12,6 +12,14 @@ export default function App({ Component }: PageProps) {
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>MacroScope</title>
         <link rel="stylesheet" href="/styles.css" />
+        {/* Installable web app: home-screen icon, standalone window. */}
+        <link rel="manifest" href="/manifest.webmanifest" />
+        <meta name="theme-color" content="#16a34a" />
+        <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-title" content="MacroScope" />
         {/* Remember the browser timezone so the server knows the user's "today". */}
         <script
           dangerouslySetInnerHTML={{

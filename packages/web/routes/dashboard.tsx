@@ -8,6 +8,7 @@ import { todayForRequest } from "../utils/date.ts";
 import MacroProgressBar from "../islands/MacroProgressBar.tsx";
 import CoachCard from "../islands/CoachCard.tsx";
 import QuickRelog from "../islands/QuickRelog.tsx";
+import InstallPrompt from "../islands/InstallPrompt.tsx";
 import PageShell from "../components/PageShell.tsx";
 import PageHeader from "../components/PageHeader.tsx";
 import { Card, EmptyState, MacroSummaryGrid } from "../components/ui/index.ts";
@@ -86,6 +87,8 @@ export default function Dashboard({ data }: PageProps<DashboardData>) {
             </a>
           </div>
         )}
+
+        <InstallPrompt />
 
         {/* Quick Actions */}
         <div class="grid gap-4 md:grid-cols-4 mb-8">
