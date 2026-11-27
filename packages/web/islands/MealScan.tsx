@@ -63,7 +63,7 @@ export default function MealScan() {
         if (analyzeRes.status === 402) {
           trackEvent("hit_paywall", { feature: "meal_scan" });
         }
-        // Surface paywall / fair-use messages directly.
+        // Surface paywall / daily-limit messages directly.
         throw new Error(data.error || "Meal analysis failed");
       }
       setResult(data as MealAnalysis);

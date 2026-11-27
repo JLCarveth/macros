@@ -6,7 +6,12 @@ import {
   getUserGoals,
   recordAiUsage,
 } from "../../utils/db.ts";
-import { checkAiAllowance, isPro, paywallResponse } from "../../utils/plan.ts";
+import {
+  aiBlockedResponse,
+  checkAiAllowance,
+  isPro,
+  paywallResponse,
+} from "../../utils/plan.ts";
 import { todayForRequest } from "../../utils/date.ts";
 import { rateLimit, rateLimitResponse } from "../../utils/ratelimit.ts";
 
@@ -97,7 +102,7 @@ export const handler: Handlers = {
     }
 
     const allowance = await checkAiAllowance(user, "coach");
-    if (!allowance.allowed) return paywallResponse(allowance.message!);
+    if (!allowance.allowed) return aiBlockedResponse(allowance);
 
     try {
       const goals = await getUserGoals(user.id);

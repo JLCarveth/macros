@@ -1,7 +1,7 @@
 import { Handlers } from "$fresh/server.ts";
 import { getAuthPayload } from "../../utils/auth.ts";
 import { getUserById, recordAiUsage } from "../../utils/db.ts";
-import { checkAiAllowance, paywallResponse } from "../../utils/plan.ts";
+import { aiBlockedResponse, checkAiAllowance } from "../../utils/plan.ts";
 import { rateLimit, rateLimitResponse } from "../../utils/ratelimit.ts";
 
 function json(body: unknown, status = 200): Response {
@@ -19,12 +19,12 @@ export const handler: Handlers = {
     const rl = rateLimit(`ai:${auth.userId}`, 8, 0.1);
     if (!rl.allowed) return rateLimitResponse(rl.retryAfter);
 
-    // Snap-a-meal is a Pro feature (also subject to the monthly fair-use cap).
+    // Snap-a-meal is a Pro feature (paid Pro has only the 24h runaway guard).
     const user = await getUserById(auth.userId);
     if (!user) return json({ error: "User not found" }, 404);
 
     const allowance = await checkAiAllowance(user, "meal_scan");
-    if (!allowance.allowed) return paywallResponse(allowance.message!);
+    if (!allowance.allowed) return aiBlockedResponse(allowance);
 
     try {
       const apiUrl = Deno.env.get("NUTRITION_API_URL") ||

@@ -7,7 +7,13 @@
 
 import { assert, assertEquals, assertRejects } from "$std/assert/mod.ts";
 import { encodeHex } from "$std/encoding/hex.ts";
-import { isOnTrial, isPaidPro, isPro, trialDaysLeft } from "../utils/plan.ts";
+import {
+  aiBlockedResponse,
+  isOnTrial,
+  isPaidPro,
+  isPro,
+  trialDaysLeft,
+} from "../utils/plan.ts";
 import {
   cancelSubscription,
   constructWebhookEvent,
@@ -252,4 +258,28 @@ Deno.test("trial: paying users are Pro, not on trial", () => {
   assert(isPro(u, NOW));
   assert(isPaidPro(u));
   assertEquals(isOnTrial(u, NOW), false);
+});
+
+Deno.test("aiBlockedResponse: Pro daily limit is a 429 with no upgrade link", async () => {
+  const res = aiBlockedResponse({
+    allowed: false,
+    reason: "daily_limit",
+    message: "slow down",
+  });
+  assertEquals(res.status, 429);
+  assert(res.headers.get("Retry-After"));
+  const body = await res.json();
+  assertEquals(body.error, "slow down");
+  assertEquals(body.reason, "daily_limit");
+  assertEquals(body.upgradeUrl, undefined);
+});
+
+Deno.test("aiBlockedResponse: free/trial limits are a 402 with upgrade link", async () => {
+  for (const reason of ["trial_exhausted", "trial_cap"] as const) {
+    const res = aiBlockedResponse({ allowed: false, reason, message: "pay" });
+    assertEquals(res.status, 402);
+    const body = await res.json();
+    assertEquals(body.reason, reason);
+    assertEquals(body.upgradeUrl, "/account");
+  }
 });

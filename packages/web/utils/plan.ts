@@ -11,13 +11,13 @@
 import type { AiAction, User } from "@nutrition-llama/shared";
 import {
   countAiUsageLifetime,
-  countAiUsageThisMonth,
+  countAiUsageSince,
   countAiUsageTotal,
 } from "./db.ts";
 
 import {
   FREE_LABEL_SCAN_LIMIT,
-  PRO_MONTHLY_AI_LIMIT,
+  PRO_DAILY_AI_LIMIT,
   TRIAL_AI_LIMIT,
   UPGRADE_URL,
 } from "./plan_limits.ts";
@@ -66,7 +66,7 @@ export interface AiGateResult {
   /** Whether the action is allowed to proceed. */
   allowed: boolean;
   /** Machine-readable reason when blocked. */
-  reason?: "trial_exhausted" | "fair_use_cap";
+  reason?: "trial_exhausted" | "trial_cap" | "daily_limit";
   /** User-facing message when blocked. */
   message?: string;
 }
@@ -74,8 +74,9 @@ export interface AiGateResult {
 /**
  * Decide whether a user may perform an AI action right now.
  *
- * - Pro users: allowed until the monthly fair-use cap (friendly stop, not an
- *   error) — protects the margin from a runaway heavy user.
+ * - Trial users: allowed up to TRIAL_AI_LIMIT actions in total.
+ * - Paid Pro: unlimited, apart from a rolling 24-hour runaway guard
+ *   (PRO_DAILY_AI_LIMIT) that no normal user reaches.
  * - Free users: allowed only for `label_scan`, and only up to the lifetime
  *   trial allowance. Meal scan / coach are Pro-only.
  */
@@ -88,7 +89,7 @@ export async function checkAiAllowance(
     if (used >= TRIAL_AI_LIMIT) {
       return {
         allowed: false,
-        reason: "fair_use_cap",
+        reason: "trial_cap",
         message: `You've used all ${TRIAL_AI_LIMIT} AI actions included in ` +
           `your free trial. Subscribe to Macroscope Pro to keep going.`,
       };
@@ -97,14 +98,16 @@ export async function checkAiAllowance(
   }
 
   if (isPaidPro(user)) {
-    const used = await countAiUsageThisMonth(user.id);
-    if (used >= PRO_MONTHLY_AI_LIMIT) {
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const used = await countAiUsageSince(user.id, since);
+    if (used >= PRO_DAILY_AI_LIMIT) {
       return {
         allowed: false,
-        reason: "fair_use_cap",
+        reason: "daily_limit",
         message:
-          `You've reached this month's fair-use limit of ${PRO_MONTHLY_AI_LIMIT} ` +
-          `AI actions. It resets at the start of next month.`,
+          `That's ${PRO_DAILY_AI_LIMIT} AI requests in the last 24 hours, ` +
+          `which is more than we expect from anyone. Please try again in a ` +
+          `few hours.`,
       };
     }
     return { allowed: true };
@@ -133,9 +136,38 @@ export async function checkAiAllowance(
 }
 
 /** Standard 402 JSON body for a blocked premium API call. */
-export function paywallResponse(message: string, status = 402): Response {
+export function paywallResponse(
+  message: string,
+  status = 402,
+  reason?: AiGateResult["reason"],
+): Response {
   return new Response(
-    JSON.stringify({ error: message, upgradeUrl: UPGRADE_URL }),
+    JSON.stringify({ error: message, upgradeUrl: UPGRADE_URL, reason }),
     { status, headers: { "Content-Type": "application/json" } },
+  );
+}
+
+/**
+ * Response for a blocked AI action. Upgrade-able blocks (free or trial limits)
+ * are 402 so the islands show the upgrade card. A paid Pro user who hits the
+ * runaway guard gets 429: upgrading can't help them, so no upgrade card.
+ */
+export function aiBlockedResponse(result: AiGateResult): Response {
+  if (result.reason === "daily_limit") {
+    return new Response(
+      JSON.stringify({ error: result.message, reason: result.reason }),
+      {
+        status: 429,
+        headers: {
+          "Content-Type": "application/json",
+          "Retry-After": String(60 * 60),
+        },
+      },
+    );
+  }
+  return paywallResponse(
+    result.message ?? "Upgrade to continue.",
+    402,
+    result.reason,
   );
 }

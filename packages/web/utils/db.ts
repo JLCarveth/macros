@@ -1786,11 +1786,14 @@ export async function recordAiUsage(userId: string, action: AiAction): Promise<v
   `;
 }
 
-export async function countAiUsageThisMonth(userId: string): Promise<number> {
+/** AI actions since `since` (the Pro runaway guard uses a rolling 24h). */
+export async function countAiUsageSince(
+  userId: string,
+  since: Date,
+): Promise<number> {
   const [row] = await sql`
     SELECT COUNT(*)::int as count FROM ai_usage
-    WHERE user_id = ${userId}
-      AND created_at >= date_trunc('month', NOW())
+    WHERE user_id = ${userId} AND created_at >= ${since}
   `;
   return row?.count ?? 0;
 }

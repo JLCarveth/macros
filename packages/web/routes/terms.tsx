@@ -79,8 +79,9 @@ export default function Terms() {
               </li>
               <li>
                 <strong>Fair use:</strong>{" "}
-                AI features are subject to a monthly fair-use limit to keep the
-                Service sustainable.
+                AI features are for personal use. We may temporarily limit
+                unusually heavy or automated use to keep the Service
+                sustainable.
               </li>
               <li>
                 <strong>Price changes:</strong>{" "}

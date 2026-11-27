@@ -28,7 +28,7 @@ export default function CameraCapture(
 ) {
   const [state, setState] = useState<CaptureState>("idle");
   const [scansLeft, setScansLeft] = useState<number | null>(initialScansLeft);
-  // Set when the server refuses a scan (trial used up / fair-use cap).
+  // Set when the server refuses a scan (free or trial allowance used up).
   const [paywall, setPaywall] = useState<string | null>(
     initialScansLeft === 0
       ? "You've used all your free label scans. Barcode lookup and manual entry stay free."

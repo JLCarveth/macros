@@ -1,7 +1,7 @@
 import { Handlers } from "$fresh/server.ts";
 import { getAuthPayload } from "../../utils/auth.ts";
 import { getUserById, recordAiUsage } from "../../utils/db.ts";
-import { checkAiAllowance, paywallResponse } from "../../utils/plan.ts";
+import { aiBlockedResponse, checkAiAllowance } from "../../utils/plan.ts";
 import { rateLimit, rateLimitResponse } from "../../utils/ratelimit.ts";
 
 export const handler: Handlers = {
@@ -13,8 +13,8 @@ export const handler: Handlers = {
     const rl = rateLimit(`ai:${auth.userId}`, 8, 0.1);
     if (!rl.allowed) return rateLimitResponse(rl.retryAfter);
 
-    // Gate: free users get a lifetime trial of label scans; Pro is capped by
-    // the monthly fair-use limit.
+    // Gate: free users get a lifetime trial of label scans; paid Pro only
+    // has the 24-hour runaway guard.
     const user = await getUserById(auth.userId);
     if (!user) {
       return new Response(JSON.stringify({ error: "User not found" }), {
@@ -24,7 +24,7 @@ export const handler: Handlers = {
     }
     const allowance = await checkAiAllowance(user, "label_scan");
     if (!allowance.allowed) {
-      return paywallResponse(allowance.message!);
+      return aiBlockedResponse(allowance);
     }
 
     try {

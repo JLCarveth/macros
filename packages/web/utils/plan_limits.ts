@@ -14,10 +14,14 @@ export const FREE_RECIPE_LIMIT = 3;
 /** Goal presets a free user can save. */
 export const FREE_GOAL_LIMIT = 1;
 
-// ---- Pro fair-use cap -----------------------------------------------------
+// ---- Pro runaway guard ----------------------------------------------------
 
-/** Monthly AI-action cap for Pro users (cost backstop, not a hard error). */
-export const PRO_MONTHLY_AI_LIMIT = 100;
+/**
+ * Paid Pro is unlimited. This rolling 24-hour limit only exists to stop a
+ * runaway client or scripted account; no one logging food by hand gets near
+ * it. The real cost ceiling is the spend limit on the LLM provider account.
+ */
+export const PRO_DAILY_AI_LIMIT = 60;
 
 // ---- No-card Pro trial ---------------------------------------------------
 
