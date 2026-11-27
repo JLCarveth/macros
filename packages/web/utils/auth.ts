@@ -350,6 +350,7 @@ export async function loginUser(
     tokenVersion: user.tokenVersion,
     plan: user.plan,
     stripeCustomerId: user.stripeCustomerId,
+    proTrialEndsAt: user.proTrialEndsAt,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
   };

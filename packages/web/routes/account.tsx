@@ -3,7 +3,7 @@ import { Handlers, PageProps } from "$fresh/server.ts";
 import { requireAuth } from "../utils/auth.ts";
 import type { Subscription, User } from "@nutrition-llama/shared";
 import { getSubscription, getUserEmailPref } from "../utils/db.ts";
-import { isPro } from "../utils/plan.ts";
+import { isPaidPro, trialDaysLeft } from "../utils/plan.ts";
 import { isLiveSubscriptionStatus } from "../utils/stripe.ts";
 import PageShell from "../components/PageShell.tsx";
 import PageHeader from "../components/PageHeader.tsx";
@@ -15,7 +15,10 @@ import TrackEvent from "../islands/TrackEvent.tsx";
 interface AccountData {
   user: User;
   subscription: Subscription | null;
+  /** Paying subscriber (trial users are not). */
   pro: boolean;
+  /** Days left in the no-card Pro trial; 0 if none. */
+  trialDays: number;
   emailWeeklyReport: boolean;
   checkoutSuccess: boolean;
 }
@@ -37,7 +40,8 @@ export const handler: Handlers<AccountData> = {
     return ctx.render({
       user,
       subscription,
-      pro: isPro(user),
+      pro: isPaidPro(user),
+      trialDays: isPaidPro(user) ? 0 : trialDaysLeft(user),
       emailWeeklyReport,
       checkoutSuccess,
     });
@@ -54,7 +58,8 @@ function formatDate(date: Date | null): string {
 }
 
 export default function AccountPage({ data }: PageProps<AccountData>) {
-  const { user, subscription, pro, emailWeeklyReport, checkoutSuccess } = data;
+  const { user, subscription, pro, trialDays, emailWeeklyReport, checkoutSuccess } =
+    data;
 
   return (
     <>
@@ -87,18 +92,22 @@ export default function AccountPage({ data }: PageProps<AccountData>) {
             <div class="flex items-center justify-between mb-4">
               <div>
                 <h2 class="text-lg font-semibold text-gray-900">
-                  {pro ? "Macroscope Pro" : "Free plan"}
+                  {pro
+                    ? "MacroScope Pro"
+                    : trialDays > 0
+                    ? "Pro trial"
+                    : "Free plan"}
                 </h2>
                 <p class="text-sm text-gray-500">{user.email}</p>
               </div>
               <span
                 class={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold ${
-                  pro
+                  pro || trialDays > 0
                     ? "bg-primary-100 text-primary-800"
                     : "bg-gray-100 text-gray-600"
                 }`}
               >
-                {pro ? "PRO" : "FREE"}
+                {pro ? "PRO" : trialDays > 0 ? "TRIAL" : "FREE"}
               </span>
             </div>
 
@@ -123,7 +132,18 @@ export default function AccountPage({ data }: PageProps<AccountData>) {
               </dl>
             )}
 
-            {!pro && (
+            {!pro && trialDays > 0 && (
+              <p class="text-sm text-gray-600 mb-6">
+                You have{" "}
+                <strong>
+                  {trialDays} day{trialDays === 1 ? "" : "s"}
+                </strong>{" "}
+                of Pro left, free. Subscribe now to keep unlimited label scans,
+                snap-a-meal, the AI coach and full history when it ends.
+              </p>
+            )}
+
+            {!pro && trialDays === 0 && (
               <p class="text-sm text-gray-600 mb-6">
                 Upgrade to unlock snap-a-meal photo logging, the AI macro coach,
                 unlimited history &amp; trends, CSV export, and unlimited

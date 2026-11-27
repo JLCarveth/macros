@@ -123,7 +123,7 @@ export default function Home() {
                   href="/register"
                   class="pill-btn bg-primary-600 text-white hover:bg-primary-700 shadow-sm"
                 >
-                  Get started free
+                  Try Pro free for 7 days
                 </a>
                 <a
                   href="/login"
@@ -272,7 +272,7 @@ export default function Home() {
                 Simple, honest pricing
               </h2>
               <p class="text-gray-500 mt-3">
-                Start free. Upgrade when you want unlimited scans and snap-a-meal.
+                Every new account gets 7 days of Pro free. No card needed.
               </p>
             </div>
 
@@ -385,7 +385,7 @@ export default function Home() {
             >
               Start tracking today.<br />
               <span class="text-gray-400 font-normal" style="font-size:1.375rem;">
-                Free account, no credit card, no spreadsheets.
+                7 days of Pro free, no credit card, no spreadsheets.
               </span>
             </p>
             <a

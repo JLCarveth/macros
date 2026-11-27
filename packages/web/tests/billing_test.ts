@@ -7,7 +7,7 @@
 
 import { assert, assertEquals, assertRejects } from "$std/assert/mod.ts";
 import { encodeHex } from "$std/encoding/hex.ts";
-import { isPro } from "../utils/plan.ts";
+import { isOnTrial, isPaidPro, isPro, trialDaysLeft } from "../utils/plan.ts";
 import {
   cancelSubscription,
   constructWebhookEvent,
@@ -216,4 +216,40 @@ Deno.test("createCheckoutSession: allows promotion codes", async () => {
   const form = new URLSearchParams(req.body ?? "");
   assertEquals(form.get("allow_promotion_codes"), "true");
   assertEquals(form.get("customer"), "cus_1");
+});
+
+// ---- No-card Pro trial ----------------------------------------------------
+
+const DAY = 24 * 60 * 60 * 1000;
+const NOW = new Date("2026-11-27T12:00:00Z");
+const trialUser = (plan: string, endsInMs: number | null) => ({
+  plan,
+  proTrialEndsAt: endsInMs === null ? null : new Date(NOW.getTime() + endsInMs),
+});
+
+Deno.test("trial: active trial unlocks Pro features but isn't paid", () => {
+  const u = trialUser("free", 3 * DAY);
+  assert(isPro(u, NOW));
+  assert(isOnTrial(u, NOW));
+  assertEquals(isPaidPro(u), false);
+  assertEquals(trialDaysLeft(u, NOW), 3);
+});
+
+Deno.test("trial: partial days round up", () => {
+  assertEquals(trialDaysLeft(trialUser("free", 2 * 60 * 60 * 1000), NOW), 1);
+});
+
+Deno.test("trial: expired or missing trial is free", () => {
+  for (const u of [trialUser("free", -1000), trialUser("free", null), { plan: "free" }]) {
+    assertEquals(isPro(u, NOW), false);
+    assertEquals(isOnTrial(u, NOW), false);
+    assertEquals(trialDaysLeft(u, NOW), 0);
+  }
+});
+
+Deno.test("trial: paying users are Pro, not on trial", () => {
+  const u = trialUser("pro", 3 * DAY);
+  assert(isPro(u, NOW));
+  assert(isPaidPro(u));
+  assertEquals(isOnTrial(u, NOW), false);
 });

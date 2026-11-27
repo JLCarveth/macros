@@ -11,6 +11,8 @@ export interface User {
   tokenVersion: number;
   plan: UserPlan;
   stripeCustomerId?: string | null;
+  /** End of the no-card Pro trial; Pro features are unlocked until then. */
+  proTrialEndsAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }

@@ -79,6 +79,21 @@ sudo systemctl enable nutrition-llama-api nutrition-llama-web
 sudo systemctl start nutrition-llama-api nutrition-llama-web
 ```
 
+Scheduled email jobs (trial-ending reminder daily, Pro weekly report on
+Mondays):
+
+```bash
+sudo cp deploy/macros-trial-reminder.{service,timer} /etc/systemd/system/
+sudo cp deploy/macros-weekly-report.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now macros-trial-reminder.timer macros-weekly-report.timer
+
+# Check schedule / run once by hand
+systemctl list-timers 'macros-*'
+sudo systemctl start macros-trial-reminder.service
+journalctl -u macros-trial-reminder.service -n 20
+```
+
 ### 4. Configure nginx
 
 ```bash

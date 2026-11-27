@@ -9,11 +9,16 @@
  */
 
 import type { AiAction, User } from "@nutrition-llama/shared";
-import { countAiUsageLifetime, countAiUsageThisMonth } from "./db.ts";
+import {
+  countAiUsageLifetime,
+  countAiUsageThisMonth,
+  countAiUsageTotal,
+} from "./db.ts";
 
 import {
   FREE_LABEL_SCAN_LIMIT,
   PRO_MONTHLY_AI_LIMIT,
+  TRIAL_AI_LIMIT,
   UPGRADE_URL,
 } from "./plan_limits.ts";
 
@@ -23,11 +28,38 @@ export * from "./plan_limits.ts";
 type PlanUser = Pick<User, "plan"> | { plan?: string | null } | any;
 
 /**
- * Central Pro check. The webhook writes 'pro' for active/trialing subs and
- * 'free' otherwise, so a plan-string comparison is authoritative.
+ * Paying subscriber. The webhook writes 'pro' for active/trialing subs and
+ * 'free' otherwise, so a plan-string comparison is authoritative. Use this
+ * for billing UI (manage vs. buy); use isPro() for feature gating.
  */
-export function isPro(user: PlanUser | null | undefined): boolean {
+export function isPaidPro(user: PlanUser | null | undefined): boolean {
   return user?.plan === "pro";
+}
+
+/** Whole days left in the no-card Pro trial (0 if none or expired). */
+export function trialDaysLeft(
+  user: PlanUser | null | undefined,
+  now: Date = new Date(),
+): number {
+  const ends = user?.proTrialEndsAt ? new Date(user.proTrialEndsAt) : null;
+  if (!ends || ends <= now) return 0;
+  return Math.ceil((ends.getTime() - now.getTime()) / (24 * 60 * 60 * 1000));
+}
+
+/** On the no-card trial (and not already paying). */
+export function isOnTrial(
+  user: PlanUser | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  return !isPaidPro(user) && trialDaysLeft(user, now) > 0;
+}
+
+/** Central feature gate: paying subscribers and active trials get Pro. */
+export function isPro(
+  user: PlanUser | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  return isPaidPro(user) || isOnTrial(user, now);
 }
 
 export interface AiGateResult {
@@ -51,7 +83,20 @@ export async function checkAiAllowance(
   user: PlanUser,
   action: AiAction,
 ): Promise<AiGateResult> {
-  if (isPro(user)) {
+  if (isOnTrial(user)) {
+    const used = await countAiUsageTotal(user.id);
+    if (used >= TRIAL_AI_LIMIT) {
+      return {
+        allowed: false,
+        reason: "fair_use_cap",
+        message: `You've used all ${TRIAL_AI_LIMIT} AI actions included in ` +
+          `your free trial. Subscribe to Macroscope Pro to keep going.`,
+      };
+    }
+    return { allowed: true };
+  }
+
+  if (isPaidPro(user)) {
     const used = await countAiUsageThisMonth(user.id);
     if (used >= PRO_MONTHLY_AI_LIMIT) {
       return {

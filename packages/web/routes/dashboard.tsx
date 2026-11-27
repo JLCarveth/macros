@@ -3,7 +3,7 @@ import { Handlers, PageProps } from "$fresh/server.ts";
 import { requireAuth } from "../utils/auth.ts";
 import type { User, DailySummary, UserGoals } from "@nutrition-llama/shared";
 import { getDailySummary, getUserGoals } from "../utils/db.ts";
-import { isPro } from "../utils/plan.ts";
+import { isOnTrial, isPro, trialDaysLeft } from "../utils/plan.ts";
 import { todayForRequest } from "../utils/date.ts";
 import MacroProgressBar from "../islands/MacroProgressBar.tsx";
 import CoachCard from "../islands/CoachCard.tsx";
@@ -16,6 +16,8 @@ interface DashboardData {
   summary: DailySummary | null;
   goals: UserGoals | null;
   pro: boolean;
+  /** Days left in the no-card Pro trial; 0 if none or already paying. */
+  trialDays: number;
   today: string;
 }
 
@@ -37,13 +39,14 @@ export const handler: Handlers<DashboardData> = {
       summary,
       goals,
       pro: isPro(authResult.user!),
+      trialDays: isOnTrial(authResult.user!) ? trialDaysLeft(authResult.user!) : 0,
       today,
     });
   },
 };
 
 export default function Dashboard({ data }: PageProps<DashboardData>) {
-  const { user, summary, goals, pro } = data;
+  const { user, summary, goals, pro, trialDays } = data;
   // Format the user's local date at UTC midnight so the server's TZ can't shift it.
   const today = new Date(`${data.today}T00:00:00Z`).toLocaleDateString("en-US", {
     timeZone: "UTC",
@@ -65,6 +68,23 @@ export default function Dashboard({ data }: PageProps<DashboardData>) {
           titleSize="3xl"
           subtitle={today}
         />
+
+        {trialDays > 0 && (
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-primary-50 border border-primary-200 rounded-lg px-4 py-3 mb-6">
+            <p class="text-sm text-primary-900">
+              <strong>Pro trial: {trialDays} day{trialDays === 1 ? "" : "s"} left.</strong>{" "}
+              Try{" "}
+              <a href="/scan?mode=meal" class="underline">snap-a-meal</a>
+              {goals ? " and the AI coach below." : "."} No card needed.
+            </p>
+            <a
+              href="/account"
+              class="text-sm font-medium text-primary-700 hover:text-primary-800 whitespace-nowrap"
+            >
+              Keep Pro for $24/yr →
+            </a>
+          </div>
+        )}
 
         {/* Quick Actions */}
         <div class="grid gap-4 md:grid-cols-4 mb-8">

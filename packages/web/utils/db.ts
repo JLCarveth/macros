@@ -3,6 +3,7 @@
  */
 
 import postgres, { type TransactionSql } from "npm:postgres";
+import { TRIAL_DAYS } from "./plan_limits.ts";
 
 // postgres.js defines TransactionSql via Omit<Sql, ...>, and TypeScript's Omit
 // drops call signatures, leaving the tagged-template call untyped. Re-declare
@@ -61,12 +62,16 @@ export async function createUser(
   attribution?: { source: string | null; campaign: string | null },
 ): Promise<User> {
   const [row] = await sql`
-    INSERT INTO users (email, password_hash, display_name, signup_source, signup_campaign)
+    INSERT INTO users (
+      email, password_hash, display_name, signup_source, signup_campaign,
+      pro_trial_ends_at
+    )
     VALUES (
       ${email}, ${passwordHash}, ${displayName || null},
-      ${attribution?.source ?? null}, ${attribution?.campaign ?? null}
+      ${attribution?.source ?? null}, ${attribution?.campaign ?? null},
+      NOW() + make_interval(days => ${TRIAL_DAYS})
     )
-    RETURNING id, email, display_name, token_version, plan, stripe_customer_id, created_at, updated_at
+    RETURNING id, email, display_name, token_version, plan, stripe_customer_id, pro_trial_ends_at, created_at, updated_at
   `;
 
   if (!row) throw new Error("Failed to create user");
@@ -78,6 +83,7 @@ export async function createUser(
     tokenVersion: row.token_version,
     plan: row.plan,
     stripeCustomerId: row.stripe_customer_id,
+    proTrialEndsAt: row.pro_trial_ends_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -85,7 +91,7 @@ export async function createUser(
 
 export async function getUserByEmail(email: string): Promise<UserWithPassword | null> {
   const [row] = await sql`
-    SELECT id, email, password_hash, display_name, token_version, plan, stripe_customer_id, created_at, updated_at
+    SELECT id, email, password_hash, display_name, token_version, plan, stripe_customer_id, pro_trial_ends_at, created_at, updated_at
     FROM users WHERE email = ${email}
   `;
 
@@ -99,6 +105,7 @@ export async function getUserByEmail(email: string): Promise<UserWithPassword | 
     tokenVersion: row.token_version,
     plan: row.plan,
     stripeCustomerId: row.stripe_customer_id,
+    proTrialEndsAt: row.pro_trial_ends_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -106,7 +113,7 @@ export async function getUserByEmail(email: string): Promise<UserWithPassword | 
 
 export async function getUserById(id: string): Promise<User | null> {
   const [row] = await sql`
-    SELECT id, email, display_name, token_version, plan, stripe_customer_id, created_at, updated_at
+    SELECT id, email, display_name, token_version, plan, stripe_customer_id, pro_trial_ends_at, created_at, updated_at
     FROM users WHERE id = ${id}
   `;
 
@@ -119,6 +126,7 @@ export async function getUserById(id: string): Promise<User | null> {
     tokenVersion: row.token_version,
     plan: row.plan,
     stripeCustomerId: row.stripe_customer_id,
+    proTrialEndsAt: row.pro_trial_ends_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -128,7 +136,7 @@ export async function getUserWithPasswordById(
   id: string
 ): Promise<UserWithPassword | null> {
   const [row] = await sql`
-    SELECT id, email, password_hash, display_name, token_version, plan, stripe_customer_id, created_at, updated_at
+    SELECT id, email, password_hash, display_name, token_version, plan, stripe_customer_id, pro_trial_ends_at, created_at, updated_at
     FROM users WHERE id = ${id}
   `;
 
@@ -142,6 +150,7 @@ export async function getUserWithPasswordById(
     tokenVersion: row.token_version,
     plan: row.plan,
     stripeCustomerId: row.stripe_customer_id,
+    proTrialEndsAt: row.pro_trial_ends_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -1788,6 +1797,14 @@ export async function countAiUsageThisMonth(userId: string): Promise<number> {
 
 // Lifetime count of a given AI action, used for the free trial allowance
 // (e.g. 10 lifetime label scans).
+/** All AI actions a user has ever taken (caps trial usage). */
+export async function countAiUsageTotal(userId: string): Promise<number> {
+  const [row] = await sql`
+    SELECT COUNT(*)::int as count FROM ai_usage WHERE user_id = ${userId}
+  `;
+  return row?.count ?? 0;
+}
+
 export async function countAiUsageLifetime(
   userId: string,
   action: AiAction
@@ -2036,4 +2053,40 @@ export async function getFunnelUsers(
     everSubscribed: row.ever_subscribed,
     paying: row.paying,
   }));
+}
+
+// ============ PRO TRIAL ============
+
+export interface TrialReminderUser {
+  id: string;
+  email: string;
+  displayName: string | null;
+  proTrialEndsAt: Date;
+}
+
+/**
+ * Free users whose trial ends within `withinHours` and who haven't been
+ * reminded yet.
+ */
+export async function getTrialsEndingSoon(
+  withinHours: number,
+): Promise<TrialReminderUser[]> {
+  const rows = await sql`
+    SELECT id, email, display_name, pro_trial_ends_at
+    FROM users
+    WHERE plan = 'free'
+      AND trial_reminder_sent_at IS NULL
+      AND pro_trial_ends_at > NOW()
+      AND pro_trial_ends_at <= NOW() + make_interval(hours => ${withinHours})
+  `;
+  return rows.map((row) => ({
+    id: row.id as string,
+    email: row.email as string,
+    displayName: row.display_name as string | null,
+    proTrialEndsAt: new Date(row.pro_trial_ends_at),
+  }));
+}
+
+export async function markTrialReminderSent(userId: string): Promise<void> {
+  await sql`UPDATE users SET trial_reminder_sent_at = NOW() WHERE id = ${userId}`;
 }

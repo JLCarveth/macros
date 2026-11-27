@@ -9,6 +9,9 @@
     "dev:web": "cd packages/web && deno task dev",
     "dev": "deno task dev:api & deno task dev:web",
     "migrate": "deno run --allow-net --allow-read --allow-env scripts/migrate.ts",
+    "funnel": "deno run --allow-net --allow-read --allow-env scripts/funnel_report.ts",
+    "trial-reminder": "deno run --allow-net --allow-read --allow-env scripts/trial_reminder.ts",
+    "weekly-report": "deno run --allow-net --allow-read --allow-env scripts/weekly_report.ts",
     "lc": "./scripts/loc.ts"
   },
   "nodeModulesDir": "auto",

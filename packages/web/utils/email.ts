@@ -112,6 +112,69 @@ Manage your email preferences at ${appUrl}/account`;
   return await sendEmail({ to, subject, html, text });
 }
 
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!
+  );
+}
+
+export interface TrialEndingData {
+  displayName: string;
+  daysLeft: number;
+}
+
+/** Sent ~2 days before the no-card Pro trial ends. */
+export async function sendTrialEndingEmail(
+  to: string,
+  data: TrialEndingData,
+): Promise<boolean> {
+  const appUrl = getAppUrl();
+  const when = data.daysLeft <= 1 ? "tomorrow" : `in ${data.daysLeft} days`;
+  const subject = `Your MacroScope Pro trial ends ${when}`;
+  const name = escapeHtml(data.displayName);
+
+  const text = `Hi ${data.displayName},
+
+Your free MacroScope Pro trial ends ${when}. After that you'll keep the free plan: barcode lookup, manual logging and daily summaries.
+
+Pro keeps these going:
+- Unlimited nutrition label scans
+- Snap-a-meal: photo of your plate -> macro estimate
+- The AI macro coach
+- Your full history and trends
+
+Founding member price: $24/year (or $3.99/month), kept for as long as you stay subscribed.
+
+Keep Pro: ${appUrl}/account
+
+Questions or something not working? Just reply to this email.`;
+
+  const html = `
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px; color: #1f2937;">
+  <h1 style="font-size: 20px; margin-bottom: 16px;">Your Pro trial ends ${when}</h1>
+  <p style="line-height: 1.6;">Hi ${name}, after your trial you'll keep the free plan: barcode lookup, manual logging and daily summaries.</p>
+  <p style="line-height: 1.6;">Pro keeps these going:</p>
+  <ul style="line-height: 1.9; font-size: 15px;">
+    <li>Unlimited nutrition label scans</li>
+    <li>Snap-a-meal: photo of your plate &rarr; macro estimate</li>
+    <li>The AI macro coach</li>
+    <li>Your full history and trends</li>
+  </ul>
+  <p style="line-height: 1.6;"><strong>Founding member price:</strong> $24/year (or $3.99/month), kept for as long as you stay subscribed.</p>
+  <p style="margin: 24px 0;">
+    <a href="${appUrl}/account"
+       style="background-color: #16a34a; color: #ffffff; padding: 10px 20px; border-radius: 6px; text-decoration: none; display: inline-block;">
+      Keep Pro
+    </a>
+  </p>
+  <p style="line-height: 1.6; font-size: 13px; color: #6b7280;">
+    Questions or something not working? Just reply to this email.
+  </p>
+</div>`;
+
+  return await sendEmail({ to, subject, html, text });
+}
+
 export async function sendPasswordResetEmail(
   to: string,
   resetUrl: string

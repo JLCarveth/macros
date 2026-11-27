@@ -1,0 +1,9 @@
+[Unit]
+Description=Run MacroScope weekly Pro report emails
+
+[Timer]
+OnCalendar=Mon *-*-* 13:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
